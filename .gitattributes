@@ -1,0 +1,5 @@
+# 让 Git 自动处理文本文件换行，但 Linux 相关脚本与配置强制 LF，避免在 Linux 执行时报 /bin/bash^M 错误
+* text=auto
+*.sh text eol=lf
+*.service text eol=lf
+*.conf text eol=lf

@@ -127,6 +127,27 @@ HTTP状态码: 200
 
 ---
 
-## A4. Nginx 502 故障演练（待执行）
+## A4. Nginx 502 故障演练（2026-12-29 完成）
 
-（待补：正常态 `images/p1-nginx-proxy-200.png`、故障态 `images/p1-nginx-502.png`，以及 lb01 `error.log` 中 `connect() failed (111: Connection refused) while connecting to upstream` 的验证输出。）
+**演练步骤**：浏览器访问 `http://192.168.100.11` 正常返回 Tomcat 页面 → `sudo systemctl stop tomcat`（app01）→ 刷新返回 **502 Bad Gateway** → `sudo systemctl start tomcat` 恢复。
+
+**正常态（200）**：
+![Nginx 反代正常](images/p1-nginx-proxy-200.png)
+
+**后端 Tomcat 停止后（502）**：
+![Nginx 502](images/p1-nginx-502.png)
+
+**error.log 证据**（lb01 `/var/log/nginx/error.log`）：
+```text
+connect() failed (111: Connection refused) while connecting to upstream,
+client: 192.168.100.1, server: _, request: "GET / HTTP/1.1",
+upstream: "http://192.168.100.21:8080/", host: "192.168.100.11"
+```
+**结论**：502 的含义是 Nginx 作为网关向后端 `192.168.100.21:8080` 发起连接时被拒绝（Connection refused），即后端服务不可用，而非 Nginx 本身故障。
+
+### 演练中发现的额外问题：虚拟机时钟漂移（已修复）
+
+- **现象**：本次 502 发生在 12 月 29 日，但 lb01 的 error.log 时间戳仍显示 **12 月 24 日**。
+- **原因**：虚拟机关机约 5 天，恢复后系统时钟停留在关机时刻；chronyd 未立即大步校正，`chronyc sources` 显示样本偏移约 **-6816 分钟**。
+- **处理**：对 lb01/app01/db01 执行 `sudo systemctl restart chronyd` 后 `sudo chronyc -a makestep`，三台机器时间均恢复为 **2026-12-29 14:41 CST**。
+- **运维启示**：排障前先确认 `date` 正确；日志时间轴错误会严重干扰故障定位，后续定时巡检、MySQL 主从和备份调度都依赖准确时钟。
