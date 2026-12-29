@@ -1,0 +1,17 @@
+[Unit]
+Description=Apache Tomcat 10
+After=network.target
+
+[Service]
+Type=simple
+User=tomcat
+Group=tomcat
+Environment=JAVA_HOME=/usr/lib/jvm/java-17-openjdk-17.0.21.1.2-2.2.el9.x86_64
+Environment=CATALINA_HOME=/opt/tomcat
+Environment=CATALINA_BASE=/opt/tomcat
+Environment="CATALINA_OPTS=-Xms256m -Xmx256m"
+ExecStart=/opt/tomcat/bin/catalina.sh run
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

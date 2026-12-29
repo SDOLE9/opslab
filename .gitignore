@@ -1,0 +1,30 @@
+# 忽略敏感配置与临时文件
+.env
+*.env.local
+*.pem
+*.key
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+
+# 数据库与实例目录
+*.db
+instance/
+
+# 日志与备份
+*.log
+*.sql.gz
+backups/
+
+# 系统与镜像
+*.iso
+*.ova
+
+# 编辑器
+.idea/
+.vscode/
+*.swp
+.DS_Store

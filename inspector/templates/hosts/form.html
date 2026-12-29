@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}{{ '编辑主机' if is_edit else '新增主机' }}{% endblock %}
+{% block page_title %}{{ '编辑主机' if is_edit else '新增主机' }}{% endblock %}
+
+{% block content %}
+<div class="card" style="max-width: 660px;">
+  <div class="card-body">
+    <form method="post">
+      <div class="row g-3">
+        <div class="col-md-6">
+          <label class="form-label">名称</label>
+          <input name="name" value="{{ host.name or '' }}" class="form-control" required>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label">IP</label>
+          <input name="ip" value="{{ host.ip or '' }}" class="form-control" required>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label">SSH 端口</label>
+          <input name="ssh_port" value="{{ host.ssh_port or 22 }}" class="form-control">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label">环境</label>
+          <select name="env" class="form-select">
+            <option value="prod" {{ 'selected' if host.env == 'prod' }}>prod</option>
+            <option value="test" {{ 'selected' if host.env == 'test' }}>test</option>
+          </select>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label">SSH 用户</label>
+          <input name="ssh_user" value="{{ host.ssh_user or 'ops' }}" class="form-control">
+        </div>
+        <div class="col-md-6">
+          <label class="form-label">负责人</label>
+          <input name="owner" value="{{ host.owner or '' }}" class="form-control">
+        </div>
+        <div class="col-md-6">
+          <label class="form-label">备注</label>
+          <input name="remark" value="{{ host.remark or '' }}" class="form-control">
+        </div>
+      </div>
+      <div class="mt-4">
+        <button class="btn btn-primary">保存</button>
+        <a href="{{ url_for('hosts.index') }}" class="btn btn-outline-secondary">取消</a>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}仪表盘{% endblock %}
+{% block page_title %}仪表盘{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-4">
+  <div class="col-6 col-lg-3">
+    <div class="card h-100"><div class="card-body">
+      <div class="text-secondary small">主机总数</div>
+      <div class="fs-2 fw-semibold">{{ stats.host_total }}</div>
+    </div></div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="card h-100"><div class="card-body">
+      <div class="text-secondary small">在线主机</div>
+      <div class="fs-2 fw-semibold">{{ stats.host_online }}</div>
+    </div></div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="card h-100"><div class="card-body">
+      <div class="text-secondary small">今日巡检</div>
+      <div class="fs-2 fw-semibold">{{ stats.today_runs }}</div>
+    </div></div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="card h-100"><div class="card-body">
+      <div class="text-secondary small">活跃告警</div>
+      <div class="fs-2 fw-semibold text-danger">{{ stats.active_alerts }}</div>
+    </div></div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header bg-white">最近添加的主机</div>
+  <table class="table align-middle mb-0">
+    <thead class="table-light">
+      <tr><th>名称</th><th>IP</th><th>环境</th><th>负责人</th><th>状态</th></tr>
+    </thead>
+    <tbody>
+      {% for h in recent_hosts %}
+      <tr>
+        <td>{{ h.name }}</td>
+        <td>{{ h.ip }}</td>
+        <td><span class="badge text-bg-light border">{{ h.env }}</span></td>
+        <td>{{ h.owner or '-' }}</td>
+        <td>
+          {% if h.status == 'online' %}<span class="badge text-bg-success">在线</span>
+          {% elif h.status == 'offline' %}<span class="badge text-bg-danger">离线</span>
+          {% else %}<span class="badge text-bg-secondary">未知</span>{% endif %}
+        </td>
+      </tr>
+      {% else %}
+      <tr><td colspan="5" class="text-center text-secondary py-4">还没有主机，去「主机管理」添加</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}
