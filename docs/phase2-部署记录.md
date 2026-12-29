@@ -41,9 +41,24 @@ upstream app_upstream {
 
 ---
 
-## P2-B. Keepalived VIP 高可用
+## P2-B. Keepalived VIP 高可用（2026-12-29 完成）
 
-（待执行后补充：`p2-keepalived-vip.png`、VIP 漂移前后 `ip -br a` 输出、`curl http://192.168.100.100` 状态码。）
+- **lb02（192.168.100.12）**：安装 Nginx（与 lb01 相同 `opslab.conf` 双后端配置）、`httpd_can_network_connect=1`、放行 http；安装 Keepalived（`state BACKUP`、`priority 90`、`router_id LB02`、`interface ens160`、`virtual_router_id 51`、`auth_pass OpsLab26`、VIP `192.168.100.100/24`）。
+- **lb01（192.168.100.11）**：安装 Keepalived（`state MASTER`、`priority 100`、`router_id LB01`，其余同上）；两台均放行 VRRP rich rule。
+
+**验证结果**：
+
+| 阶段 | lb01 `ip -br a show ens160` | lb02 `ip -br a show ens160` | `http://192.168.100.100` |
+| --- | --- | --- | --- |
+| 初始（主备正常） | `192.168.100.11/24` + **`192.168.100.100/24`** | `192.168.100.12/24` | 200 |
+| 停 lb01 keepalived 3 秒后 | `192.168.100.11/24` | `192.168.100.12/24` + **`192.168.100.100/24`** | 200 |
+| 恢复 lb01 keepalived 3 秒后 | `192.168.100.11/24` + **`192.168.100.100/24`** | `192.168.100.12/24` | 200 |
+
+![VIP 访问成功](images/p2-keepalived-vip.png)
+![VIP 漂移前](images/p2-vip-before-failover.png)
+![VIP 漂移后（VIP 已在 lb02 上，仍返回 200）](images/p2-vip-failover.png)
+
+**说明**：停 lb01 的 Keepalived 后 VIP 自动漂移到 lb02；恢复后因 lb01 优先级 100 > 90 自动抢占回切。演示完成后已恢复 lb01 keepalived 运行状态。
 
 ## P2-C / P2-D
 
