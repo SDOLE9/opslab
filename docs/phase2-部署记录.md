@@ -57,6 +57,7 @@ upstream app_upstream {
 ![VIP 访问成功](images/p2-keepalived-vip.png)
 ![VIP 漂移前](images/p2-vip-before-failover.png)
 ![VIP 漂移后（VIP 已在 lb02 上，仍返回 200）](images/p2-vip-failover.png)
+![VIP 回切后（lb01 恢复 keepalived，VIP 抢占回 lb01，仍返回 200）](images/p2-vip-failback.png)
 
 **说明**：停 lb01 的 Keepalived 后 VIP 自动漂移到 lb02；恢复后因 lb01 优先级 100 > 90 自动抢占回切。演示完成后已恢复 lb01 keepalived 运行状态。
 
