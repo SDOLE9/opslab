@@ -89,6 +89,44 @@ upstream app_upstream {
 
 ---
 
-## P2-D. 巡检平台 v0.5
+## P2-D. 巡检平台 v0.5（2027-01-01 完成）
 
-（待执行后补充）
+**代码改动**：新增 `inspector/collector.py`（paramiko SSH 采集 + 7 类巡检项 + 判定 + 写库）、`views/tasks.py`、`views/records.py`、`templates/tasks/*`、`templates/records/*`；`app.py` 注册蓝图；`base.html` 菜单启用；`requirements.txt` 增加 `paramiko>=3.4,<4`。
+
+**数据库切换**：`inspector/.env`（本地，已 gitignore）配置 `DATABASE_URL=mysql+pymysql://opslab:OpsLab%402026@192.168.100.31:3306/opslab?charset=utf8mb4`；启动时 `db.create_all()` 在 db01 建出全部 9 张表并自动复制到 db02 从库；`ensure_admin()` 重建 admin/admin123。
+
+**主机录入**：6 台在线节点写入 MySQL（db02 从库同步可见）。
+
+| 主机 | IP | 备注 |
+| --- | --- | --- |
+| lb01 | 192.168.100.11 | 负载均衡主 |
+| lb02 | 192.168.100.12 | 负载均衡备 |
+| app01 | 192.168.100.21 | 应用节点1 |
+| app02 | 192.168.100.22 | 应用节点2 |
+| db01 | 192.168.100.31 | MySQL 主 |
+| db02 | 192.168.100.32 | MySQL 从 |
+
+![主机管理 6 台在线](images/p2-hosts-6.png)
+
+**巡检任务**：3 个任务覆盖 6 台主机、7 类巡检项（CPU_USAGE、MEM_USAGE、DISK_USAGE、LOAD、PORT、PROCESS、HTTP）。
+
+![巡检任务列表](images/p2-tasks-list.png)
+
+**执行结果**：
+
+| 记录 | 任务 | 主机 | 结果条数 | 异常 | 耗时 |
+| --- | --- | --- | --- | --- | --- |
+| #1 | Web 节点巡检 | app01、app02 | 14 | 0 | 1800 ms |
+| #2 | 数据节点巡检 | db01、db02 | 12 | 0 | 1657 ms |
+| #3 | 入口节点巡检 | lb01、lb02 | 14 | 0 | 1827 ms |
+| #4（页面点击执行） | 入口节点巡检 | lb01、lb02 | 14 | 0 | 1720 ms |
+
+![巡检记录详情页（入口节点巡检，全部正常）](images/p2-task-run.png)
+
+**验证要点**：
+- 巡检记录写入 db01 的 `inspect_runs` / `inspect_results`，并实时复制到 db02 从库；
+- 7 类采集均基于只读命令（`top/free/df/ss/pgrep/curl`），通过 paramiko + `~/.ssh/id_ed25519` 密钥认证；
+- 表单校验有效（非法端口 9999 被拦截），异常场景（不存在的端口/进程/URL）正确判为异常；
+- 主机「状态」列已由「未知」变为真实「在线」（由巡检连接结果更新）。
+
+---
