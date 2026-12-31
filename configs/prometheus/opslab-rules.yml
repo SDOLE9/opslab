@@ -1,0 +1,35 @@
+groups:
+  - name: opslab-node-alerts
+    rules:
+      - alert: NodeDown
+        expr: up{job="node"} == 0
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "节点 {{ $labels.instance }} 失联"
+          description: "Prometheus 连续 30 秒无法抓取 {{ $labels.instance }} 的 node_exporter"
+
+      - alert: HighCpuUsage
+        expr: 100 - (avg by(instance) (rate(node_cpu_seconds_total{job="node",mode="idle"}[2m])) * 100) > 80
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "节点 {{ $labels.instance }} CPU 使用率超过 80%"
+
+      - alert: HighMemoryUsage
+        expr: (1 - node_memory_MemAvailable_bytes{job="node"} / node_memory_MemTotal_bytes{job="node"}) * 100 > 85
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "节点 {{ $labels.instance }} 内存使用率超过 85%"
+
+      - alert: DiskUsageHigh
+        expr: 100 - (node_filesystem_avail_bytes{job="node",mountpoint="/",fstype!~"tmpfs|overlay"} / node_filesystem_size_bytes{job="node",mountpoint="/",fstype!~"tmpfs|overlay"}) * 100 > 85
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "节点 {{ $labels.instance }} 根分区使用率超过 85%"
