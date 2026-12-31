@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}巡检任务{% endblock %}
+{% block page_title %}巡检任务{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <span class="text-secondary small">共 {{ tasks|length }} 个任务。点击「立即执行」会通过 SSH 到各主机执行只读巡检并生成记录。</span>
+  <a href="{{ url_for('tasks.create') }}" class="btn btn-sm btn-primary">+ 新建任务</a>
+</div>
+
+<div class="card">
+  <table class="table table-hover align-middle mb-0">
+    <thead class="table-light">
+      <tr>
+        <th>任务名称</th><th>主机</th><th>巡检项</th><th>定时表达式</th><th>超时</th>
+        <th>启用</th><th>上次执行</th><th style="width: 250px;">操作</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for t in tasks %}
+      <tr>
+        <td class="fw-semibold">{{ t.name }}</td>
+        <td>
+          {% for h in t.hosts %}<span class="badge text-bg-light border me-1">{{ h.name }}</span>{% else %}<span class="text-secondary">-</span>{% endfor %}
+        </td>
+        <td>
+          {% for it in t.items %}<span class="badge text-bg-secondary me-1">{{ it.item_type }}</span>{% else %}<span class="text-secondary">-</span>{% endfor %}
+        </td>
+        <td><code>{{ t.cron_expr }}</code></td>
+        <td>{{ t.timeout_seconds }}s</td>
+        <td>
+          {% if t.enabled %}<span class="badge text-bg-success">启用</span>
+          {% else %}<span class="badge text-bg-secondary">停用</span>{% endif %}
+        </td>
+        <td class="text-secondary small">{{ t.last_run_at.strftime('%Y-%m-%d %H:%M:%S') if t.last_run_at else '从未执行' }}</td>
+        <td>
+          <form method="post" action="{{ url_for('tasks.run', task_id=t.id) }}" class="d-inline">
+            <button class="btn btn-sm btn-success">立即执行</button>
+          </form>
+          <a href="{{ url_for('tasks.edit', task_id=t.id) }}" class="btn btn-sm btn-outline-primary">编辑</a>
+          <form method="post" action="{{ url_for('tasks.delete', task_id=t.id) }}" class="d-inline"
+                onsubmit="return confirm('删除任务会同时删除它的历史巡检记录，确定？');">
+            <button class="btn btn-sm btn-outline-danger">删除</button>
+          </form>
+        </td>
+      </tr>
+      {% else %}
+      <tr><td colspan="8" class="text-center text-secondary py-4">还没有巡检任务，点右上角「新建任务」</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

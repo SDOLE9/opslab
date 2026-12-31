@@ -23,10 +23,14 @@ def create_app() -> Flask:
     from auth import auth_bp
     from views.dashboard import dashboard_bp
     from views.hosts import hosts_bp
+    from views.records import records_bp
+    from views.tasks import tasks_bp
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(dashboard_bp)
     app.register_blueprint(hosts_bp)
+    app.register_blueprint(tasks_bp)
+    app.register_blueprint(records_bp)
 
     with app.app_context():
         db.create_all()

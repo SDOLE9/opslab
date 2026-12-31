@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block title %}巡检记录 #{{ run.id }}{% endblock %}
+{% block page_title %}巡检记录 #{{ run.id }}{% endblock %}
+
+{% block content %}
+<div class="card mb-3">
+  <div class="card-body">
+    <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
+      <div>
+        <div class="fs-5 fw-semibold mb-1">
+          {{ task.name if task else '（任务已删除）' }}
+          {% if run.status == 'SUCCESS' %}<span class="badge text-bg-success">成功</span>
+          {% elif run.status == 'PARTIAL' %}<span class="badge text-bg-warning">部分成功</span>
+          {% elif run.status == 'FAILED' %}<span class="badge text-bg-danger">失败</span>
+          {% else %}<span class="badge text-bg-info">执行中</span>{% endif %}
+        </div>
+        <div class="text-secondary small">
+          触发：{{ '手动' if run.trigger_type == 'MANUAL' else run.trigger_type }} ·
+          操作人：{{ run.operator or '-' }} ·
+          开始：{{ run.started_at.strftime('%Y-%m-%d %H:%M:%S') if run.started_at else '-' }} ·
+          耗时：{{ run.duration_ms }} ms ·
+          主机：成功 {{ run.host_success }} / 失败 {{ run.host_fail }} ·
+          结果：正常 {{ summary.passed }} / 异常 {{ summary.failed }}（共 {{ summary.total }} 条）
+        </div>
+      </div>
+      <div class="d-flex gap-2">
+        {% if task %}
+        <form method="post" action="{{ url_for('tasks.run', task_id=run.task_id) }}" class="m-0">
+          <button class="btn btn-sm btn-success">再执行一次</button>
+        </form>
+        {% endif %}
+        <a href="{{ url_for('records.index') }}" class="btn btn-sm btn-outline-secondary">返回列表</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% for host_id, rows in grouped.items() %}
+<div class="card mb-3">
+  <div class="card-header bg-white d-flex justify-content-between align-items-center">
+    <span class="fw-semibold">
+      {% if host_id in hosts %}{{ hosts[host_id].name }} <span class="text-secondary small fw-normal">{{ hosts[host_id].ip }}</span>
+      {% else %}主机 #{{ host_id }}{% endif %}
+    </span>
+    <span class="small text-secondary">共 {{ rows|length }} 项</span>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0">
+      <thead class="table-light">
+        <tr>
+          <th style="width: 130px;">巡检项</th><th>目标</th><th>指标值</th><th>阈值 / 期望</th>
+          <th style="width: 70px;">级别</th><th style="width: 80px;">结果</th><th>说明</th><th style="width: 130px;">原始输出</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in rows %}
+        <tr>
+          <td>{{ item_labels.get(r.item_type, r.item_type) }}</td>
+          <td class="small text-break">{{ r.target or '-' }}</td>
+          <td><code>{{ r.metric_value or '-' }}</code></td>
+          <td class="small">{{ r.operator }} {{ r.threshold }}</td>
+          <td>
+            {% if r.level == 'CRIT' %}<span class="badge text-bg-danger">CRIT</span>
+            {% else %}<span class="badge text-bg-warning">WARN</span>{% endif %}
+          </td>
+          <td>
+            {% if r.passed %}<span class="badge text-bg-success">正常</span>
+            {% else %}<span class="badge text-bg-danger">异常</span>{% endif %}
+          </td>
+          <td class="small">{{ r.message }}</td>
+          <td class="small">
+            {% if r.raw_output %}
+            <details><summary class="text-secondary">查看</summary><pre class="small mb-0 mt-1" style="white-space: pre-wrap;">{{ r.raw_output }}</pre></details>
+            {% else %}-{% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% else %}
+<div class="alert alert-info">本次执行没有产生任何巡检结果（任务可能没有关联主机或巡检项）。</div>
+{% endfor %}
+{% endblock %}

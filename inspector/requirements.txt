@@ -4,3 +4,4 @@ Flask-Login>=0.6,<1
 PyMySQL>=1.1,<2
 cryptography>=42
 python-dotenv>=1.0
+paramiko>=3.4,<4

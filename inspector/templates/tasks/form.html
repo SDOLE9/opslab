@@ -1,0 +1,201 @@
+{% extends "base.html" %}
+{% block title %}{{ '编辑巡检任务' if task else '新建巡检任务' }}{% endblock %}
+{% block page_title %}{{ '编辑巡检任务' if task else '新建巡检任务' }}{% endblock %}
+
+{% block content %}
+<form method="post">
+  <div class="card mb-3">
+    <div class="card-body">
+      <div class="row g-3">
+        <div class="col-md-4">
+          <label class="form-label">任务名称 <span class="text-danger">*</span></label>
+          <input name="name" value="{{ fields.name }}" class="form-control" placeholder="例如：Web 节点巡检" required>
+        </div>
+        <div class="col-md-3">
+          <label class="form-label">定时表达式（cron）</label>
+          <input name="cron_expr" value="{{ fields.cron_expr }}" class="form-control" placeholder="*/30 * * * *">
+          <div class="form-text">先保留，定时调度在 Phase 3 启用</div>
+        </div>
+        <div class="col-md-2">
+          <label class="form-label">SSH 超时（秒）</label>
+          <input name="timeout_seconds" type="number" min="1" max="300" value="{{ fields.timeout_seconds }}" class="form-control">
+        </div>
+        <div class="col-md-3 d-flex align-items-end">
+          <div class="form-check mb-2">
+            <input class="form-check-input" type="checkbox" name="enabled" id="enabled" {{ 'checked' if fields.enabled }}>
+            <label class="form-check-label" for="enabled">启用该任务</label>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card mb-3">
+    <div class="card-header bg-white fw-semibold">选择主机 <span class="text-danger">*</span></div>
+    <div class="card-body">
+      {% if hosts %}
+      <div class="row g-2">
+        {% for h in hosts %}
+        <div class="col-md-4 col-lg-3">
+          <div class="form-check border rounded px-3 py-2">
+            <input class="form-check-input" type="checkbox" name="host_ids" value="{{ h.id }}" id="host{{ h.id }}"
+                   {{ 'checked' if h.id in selected_host_ids }}>
+            <label class="form-check-label" for="host{{ h.id }}">
+              {{ h.name }} <span class="text-secondary small">{{ h.ip }}</span>
+            </label>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="text-secondary">还没有主机，请先去 <a href="{{ url_for('hosts.create') }}">主机管理</a> 添加。</div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="card mb-3">
+    <div class="card-header bg-white d-flex justify-content-between align-items-center">
+      <span class="fw-semibold">巡检项 <span class="text-danger">*</span></span>
+      <button type="button" id="add-row" class="btn btn-sm btn-outline-primary">+ 添加巡检项</button>
+    </div>
+    <div class="card-body">
+      <table class="table table-sm align-middle mb-2">
+        <thead class="table-light">
+          <tr>
+            <th style="width: 170px;">巡检项</th>
+            <th>目标（端口 / 进程名 / URL / 挂载点）</th>
+            <th style="width: 90px;">比较符</th>
+            <th style="width: 150px;">阈值 / 期望值</th>
+            <th style="width: 100px;">级别</th>
+            <th style="width: 60px;"></th>
+          </tr>
+        </thead>
+        <tbody id="items-body">
+          {% for it in form_items %}
+          <tr class="item-row">
+            <td>
+              <select name="item_type" class="form-select form-select-sm">
+                {% for value, label in item_types %}
+                <option value="{{ value }}" {{ 'selected' if it.item_type == value }}>{{ label }}</option>
+                {% endfor %}
+              </select>
+            </td>
+            <td><input name="item_target" value="{{ it.target }}" class="form-control form-control-sm" placeholder="端口号 / 进程名 / URL / 挂载点"></td>
+            <td>
+              <select name="item_operator" class="form-select form-select-sm">
+                {% for op in [">=", ">", "<=", "<", "=="] %}
+                <option value="{{ op }}" {{ 'selected' if it.operator == op }}>{{ op }}</option>
+                {% endfor %}
+              </select>
+            </td>
+            <td><input name="item_threshold" value="{{ it.threshold }}" class="form-control form-control-sm" placeholder="阈值 / 期望值"></td>
+            <td>
+              <select name="item_level" class="form-select form-select-sm">
+                <option value="WARN" {{ 'selected' if it.level == 'WARN' }}>WARN</option>
+                <option value="CRIT" {{ 'selected' if it.level == 'CRIT' }}>CRIT</option>
+              </select>
+            </td>
+            <td><button type="button" class="btn btn-sm btn-outline-danger remove-row">删</button></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+
+      <div class="bg-light border rounded p-2 small text-secondary">
+        <div class="fw-semibold mb-1">各巡检项填写说明</div>
+        <div>· <b>CPU 使用率 / 内存使用率</b>：目标留空，比较符选 <code>&gt;=</code>，阈值填百分比数字，如 <code>80</code>（达到 80% 判为异常）。</div>
+        <div>· <b>磁盘使用率</b>：目标填挂载点如 <code>/</code>，比较符 <code>&gt;=</code>，阈值如 <code>85</code>。</div>
+        <div>· <b>系统负载(1分钟)</b>：目标留空，比较符 <code>&gt;=</code>，阈值如 <code>2.0</code>。</div>
+        <div>· <b>端口监听</b>：目标填端口号如 <code>8080</code>，阈值填 <code>LISTEN</code>，监听即正常。</div>
+        <div>· <b>进程存活</b>：目标填进程名（不超过 15 字符）如 <code>nginx</code>、<code>java</code>、<code>mysqld</code>，阈值填 <code>RUNNING</code>。</div>
+        <div>· <b>HTTP 状态码</b>：目标填 URL 如 <code>http://192.168.100.100/</code>，阈值填期望状态码如 <code>200</code>。</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="d-flex gap-2">
+    <button class="btn btn-primary">保存任务</button>
+    <a href="{{ url_for('tasks.index') }}" class="btn btn-outline-secondary">取消</a>
+  </div>
+</form>
+
+<template id="row-template">
+  <tr class="item-row">
+    <td>
+      <select name="item_type" class="form-select form-select-sm">
+        {% for value, label in item_types %}
+        <option value="{{ value }}">{{ label }}</option>
+        {% endfor %}
+      </select>
+    </td>
+    <td><input name="item_target" value="" class="form-control form-control-sm" placeholder="端口号 / 进程名 / URL / 挂载点"></td>
+    <td>
+      <select name="item_operator" class="form-select form-select-sm">
+        {% for op in [">=", ">", "<=", "<", "=="] %}
+        <option value="{{ op }}">{{ op }}</option>
+        {% endfor %}
+      </select>
+    </td>
+    <td><input name="item_threshold" value="" class="form-control form-control-sm" placeholder="阈值 / 期望值"></td>
+    <td>
+      <select name="item_level" class="form-select form-select-sm">
+        <option value="WARN">WARN</option>
+        <option value="CRIT">CRIT</option>
+      </select>
+    </td>
+    <td><button type="button" class="btn btn-sm btn-outline-danger remove-row">删</button></td>
+  </tr>
+</template>
+
+<script>
+(function () {
+  const tbody = document.getElementById("items-body");
+  const tpl = document.getElementById("row-template");
+
+  function addRow(values) {
+    const frag = tpl.content.cloneNode(true);
+    const tr = frag.querySelector("tr");
+    if (values) {
+      tr.querySelector('select[name="item_type"]').value = values.item_type || "CPU_USAGE";
+      tr.querySelector('input[name="item_target"]').value = values.target || "";
+      tr.querySelector('select[name="item_operator"]').value = values.operator || ">=";
+      tr.querySelector('input[name="item_threshold"]').value = values.threshold || "";
+      tr.querySelector('select[name="item_level"]').value = values.level || "WARN";
+    }
+    tbody.appendChild(frag);
+  }
+
+  document.getElementById("add-row").addEventListener("click", function () { addRow(null); });
+
+  tbody.addEventListener("click", function (e) {
+    if (e.target.classList.contains("remove-row")) {
+      const rows = tbody.querySelectorAll("tr.item-row");
+      if (rows.length <= 1) { alert("至少保留一个巡检项"); return; }
+      e.target.closest("tr").remove();
+    }
+  });
+
+  // 切换巡检项类型时，自动给出合理的比较符和提示
+  const hints = {
+    PORT: { op: "==", target: "端口号，如 8080", threshold: "LISTEN" },
+    PROCESS: { op: "==", target: "进程名，如 nginx / java / mysqld", threshold: "RUNNING" },
+    HTTP: { op: "==", target: "http://192.168.100.100/", threshold: "200" },
+    DISK_USAGE: { op: ">=", target: "挂载点，如 /", threshold: "85" },
+    CPU_USAGE: { op: ">=", target: "留空即可", threshold: "80" },
+    MEM_USAGE: { op: ">=", target: "留空即可", threshold: "80" },
+    LOAD: { op: ">=", target: "留空即可", threshold: "2.0" }
+  };
+  tbody.addEventListener("change", function (e) {
+    if (e.target.name !== "item_type") return;
+    const tr = e.target.closest("tr");
+    const h = hints[e.target.value];
+    if (!h) return;
+    tr.querySelector('select[name="item_operator"]').value = h.op;
+    const targetInput = tr.querySelector('input[name="item_target"]');
+    const thresholdInput = tr.querySelector('input[name="item_threshold"]');
+    targetInput.placeholder = h.target;
+    thresholdInput.placeholder = h.threshold;
+  });
+})();
+</script>
+{% endblock %}
