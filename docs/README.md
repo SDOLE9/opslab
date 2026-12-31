@@ -1,0 +1,64 @@
+# 文档导航（docs/）
+
+> 文档不少，按下面分类看就不乱了。**忘了前面做过什么 → 直接看 [项目总结-Phase0到Phase3A.md](./项目总结-Phase0到Phase3A.md)。**
+
+## 1. 先看这份（复习 / 面试速记）
+
+| 文档 | 内容 | 什么时候看 |
+| --- | --- | --- |
+| [项目总结-Phase0到Phase3A.md](./项目总结-Phase0到Phase3A.md) | 一页看懂项目、三条完整链路、时间线、命令速查表、代码文件说明、20 个踩坑合集、已完成/待办、面试速记 | 忘了细节、面试前复习 |
+
+## 2. 主线手册（按阶段一步步做的教程）
+
+| 文档 | 对应阶段 | 内容 |
+| --- | --- | --- |
+| [00-操作手册.md](./00-操作手册.md) | Phase 0 | 装 VMware、VMnet8、Rocky 模板机、克隆 7 台、改 IP/主机名、SSH 密钥、初始化脚本 |
+| [01-环境规划.md](./01-环境规划.md) | Phase 0 | 节点表、网络规划、账号规范、快照规范、磁盘系统规范 |
+| [02-单机部署.md](./02-单机部署.md) | Phase 1 | app01 Tomcat、db01 MySQL、lb01 Nginx 反代、A4 200/502 演练、平台 v0.1 本地运行 |
+| [03-高可用.md](./03-高可用.md) | Phase 2 | P2-A 双 Tomcat、P2-B Keepalived VIP、P2-C MySQL 主从、P2-D 平台 v0.5 |
+| [04-监控告警.md](./04-监控告警.md) | Phase 3 | P3-A Prometheus/Grafana/Alertmanager/node_exporter；P3-B 平台 v1.0（待做）；P3-C 演练（待做） |
+
+## 3. 精讲 / 补课（按需查阅，不用从头读）
+
+| 文档 | 内容 |
+| --- | --- |
+| [A1-Tomcat从零精讲.md](./A1-Tomcat从零精讲.md) | 逐条解释 Tomcat 安装命令/参数、unit 文件每一行、8 个踩坑、五步排障法 |
+| [PartB-Python与平台启动精讲.md](./PartB-Python与平台启动精讲.md) | PATH、venv、激活原理、pip/requirements、`.gitignore` 设计、Flask 启动代码、密码哈希、SQLite vs MySQL |
+| [Python最小补课路线.md](./Python最小补课路线.md) | 零基础 Python 精准补课（已附视频版清单：林粒粒呀 17 集 + 码农高天装饰器） |
+
+## 4. 过程档案（真实部署验证记录，GitHub 展示用）
+
+| 文档 | 内容 |
+| --- | --- |
+| [phase0-复盘.md](./phase0-复盘.md) | Phase 0 成果、知识点、踩坑、红线、自测题 |
+| [phase1-部署记录.md](./phase1-部署记录.md) | A1/A2/A3/A4/PartB 的真实命令输出与截图证据 |
+| [phase2-部署记录.md](./phase2-部署记录.md) | P2-A 双节点切换、P2-B VIP 漂移回切、P2-C 主从、P2-D 平台 v0.5 验证 |
+| [phase3-部署记录.md](./phase3-部署记录.md) | P3-A 监控部署、Targets 8/8、Grafana 大盘、SELinux 踩坑（P3-B/C 待补） |
+
+## 5. 展示素材
+
+| 内容 | 位置 |
+| --- | --- |
+| 截图/动图打卡清单（按 Phase 列出该拍什么、已拍打勾） | [截图清单.md](./截图清单.md) |
+| 所有展示截图（`p1-*`、`p2-*`、`p3-*`） | [images/](./images/) |
+
+## 当前进度
+
+| 阶段 | 状态 |
+| --- | --- |
+| Phase 0 环境基线 | ✅ |
+| Phase 1 单机部署 + 平台 v0.1 | ✅ |
+| Phase 2 高可用 + 平台 v0.5 | ✅ |
+| Phase 3-A 监控基础（Prometheus/Grafana/Alertmanager/node_exporter） | ✅ |
+| Phase 3-B 平台 v1.0（告警中心/钉钉/定时巡检/图表） | ⏳ 下一步（先建钉钉机器人，见 04 文档 P3-B） |
+| Phase 3-C 故障演练 | ⏳ |
+| Phase 4 日志备份 + Ansible | ⏳ |
+| Phase 5 安全 + CI/CD | ⏳ |
+| Phase 6 故障演练合集 + README/简历/发布 | ⏳ |
+
+## 维护约定（自己也要遵守）
+
+- 每完成一个步骤：先更新对应 `phaseX-部署记录.md`，再在 `截图清单.md` 打勾，截图放 `images/`（英文小写+横线命名）。
+- 改过的配置文件（`/etc/nginx/conf.d/opslab.conf`、`keepalived.conf`、`prometheus.yml` 等）记得 `scp` 拉回仓库 `configs/`。
+- **密码、Webhook、Token、私钥绝不写进仓库**；`inspector/.env` 是本地文件，已被 `.gitignore` 忽略。
+- 提交节奏：`git status` → `git add .` → `git commit -m "说明"` → `git push`。
