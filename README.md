@@ -25,6 +25,7 @@ opslab/
 │   ├── 03-高可用.md            # Phase 2 高可用与平台 v0.5
 │   ├── 04-监控告警.md          # Phase 3 监控告警与平台 v1.0
 │   ├── phase2-部署记录.md       # Phase 2 真实验证档案
+│   ├── phase3-部署记录.md       # Phase 3 监控告警验证档案
 │   ├── A1-Tomcat从零精讲.md     # A1 命令逐条解析与踩坑复盘
 │   ├── PartB-Python与平台启动精讲.md # venv/pip/Flask 启动原理精讲
 │   ├── Python最小补课路线.md        # 零基础补 Python（1~2 天精准学习清单）
