@@ -61,6 +61,34 @@ upstream app_upstream {
 
 **说明**：停 lb01 的 Keepalived 后 VIP 自动漂移到 lb02；恢复后因 lb01 优先级 100 > 90 自动抢占回切。演示完成后已恢复 lb01 keepalived 运行状态。
 
-## P2-C / P2-D
+## P2-C. MySQL 主从复制（db01 主 → db02 从）（2026-12-31 完成）
+
+- **db01（主，192.168.100.31）**：`/etc/my.cnf.d/99-replication.cnf` 配置 `server-id=1`、`log-bin=mysql-bin`、`binlog_format=ROW`；创建复制账号 `repl@192.168.100.%`（仅授予 `REPLICATION SLAVE` 权限）。
+- **db02（从，192.168.100.32）**：安装 MySQL 8.0.46 并 `mysql_secure_installation`；配置 `server-id=2`、`relay-log=relay-bin`、`read_only=ON`、**`super_read_only=ON`**；导入 `opslab` 初始 dump 后配置 `CHANGE REPLICATION SOURCE TO`（`SOURCE_HOST=192.168.100.31`、`SOURCE_USER=repl`、`GET_SOURCE_PUBLIC_KEY=1`）并 `START REPLICA`。
+
+**复制状态验证**（db02 `SHOW REPLICA STATUS\G`）：
+
+![MySQL 主从状态](images/p2-mysql-replication.png)
+
+关键值：`Replica_IO_Running: Yes`、`Replica_SQL_Running: Yes`、`Seconds_Behind_Source: 0`、`Last_IO_Errno: 0`、`Last_SQL_Errno: 0`、`Source_Log_File: mysql-bin.000001`、`Read_Source_Log_Pos: 1798`、`Exec_Source_Log_Pos: 1798`。
+
+**主库配置与复制账号**：
+
+![主库复制配置](images/p2-mysql-master-config.png)
+![复制账号最小权限](images/p2-mysql-repl-user.png)
+
+**主从同步验证**：
+
+| 操作 | db01（主） | db02（从） |
+| --- | --- | --- |
+| db01 写入 `hello-from-db01` | 有（id=1） | 自动同步有（id=1） |
+| db01 写入 `sync-check-2` | 有（id=2） | 自动同步有（id=2） |
+| db02 以 root 尝试 `INSERT` | — | 报 `ERROR 1290 ... --super-read-only option`，拒绝写入 |
+
+**踩坑记录：`read_only` 拦不住 root**：初次只配 `read_only=ON` 时，用 root 在 db02 本地执行 `INSERT ... 'should-fail'` 成功写入，导致从库多出一条主库没有的脏数据。原因：root 拥有 SUPER 权限可绕过 `read_only`。修复：从库配置增加 `super_read_only=ON` 并重启；删除从库脏数据 `should-fail`；复查主从两边数据一致（均为 id=1、2），复制状态保持两个 Yes。
+
+---
+
+## P2-D. 巡检平台 v0.5
 
 （待执行后补充）
