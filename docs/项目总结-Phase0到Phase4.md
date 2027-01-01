@@ -454,7 +454,7 @@ DINGTALK_ENABLED=1
 - ✅ **Phase 3-C**：故障闭环演练（停 app02 Tomcat → 2 条未恢复告警 + 钉钉 2 条告警 → 恢复 → 61 秒后自动已恢复 + 钉钉 2 条恢复），截图归档
 - ✅ **Phase 4**：Loki 2.9.17 + 7 台 Promtail 日志集中（Grafana Loki 数据源，SELinux 3100 端口类型）；db01 MySQL 自动备份（systemd timer 每天 02:00 + scp db02 + 7 天保留 + 恢复演练通过）；Ansible 7 台免密 + `roles/common`、`roles/nginx`、`deploy.yml`、`check.yml`，幂等 `changed=0 failed=0`
 - ✅ GitHub 仓库已建并持续推送（Private）：`https://github.com/SDOLE9/opslab`，提交历史真实记录每天进度
-- ✅ 展示截图：Phase 1~4 共 28 张已归档 `docs/images/`（含 Loki 日志查询、Ansible PLAY RECAP）
+- ✅ 展示截图：Phase 1~4 共 27 张已归档 `docs/images/`（含 Loki 日志查询、Ansible PLAY RECAP）
 
 ### 后续待做（按顺序）
 1. **Phase 4 收尾**：7 台拍快照 `v0.5-p4-ops`（两张展示截图已归档）
