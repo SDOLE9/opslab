@@ -1,7 +1,7 @@
-# OpsLab 项目总结（Phase 0 ~ Phase 3A）—— 复习手册 & 面试速记
+# OpsLab 项目总结（Phase 0 ~ Phase 4）—— 复习手册 & 面试速记
 
 > 用途：你可能隔几天忘了细节，看这一份就能把整个项目捡起来。
-> 覆盖时间：2026-12-20 ~ 2027-01-01（Phase 0、Phase 1、Phase 2、Phase 3-A 已完成；Phase 3-B 起待继续）。
+> 覆盖时间：2026-12-20 ~ 2027-01-02（Phase 0、1、2、3、4 已完成；Phase 5 起待继续）。
 > 想看每一步的原始操作：`docs/README.md` 里有全部文档导航。
 
 ---
@@ -15,12 +15,14 @@
 | 线 | 是什么 | 谁做的 | 现在状态 |
 | --- | --- | --- | --- |
 | **业务环境线**（模拟真实公司网站） | 6 台 Linux 组成高可用 Web 集群：Nginx 入口（VIP）→ 双 Tomcat 后端 → MySQL 主从数据库 | 部署现成的开源软件并运维 | ✅ 高可用已完成 |
-| **自研平台线**（简历上的"自研系统"） | **OpsLab Inspector 巡检平台**：Flask 写的 Web 后台，登录、主机资产、巡检任务、SSH 采集 7 类指标、巡检记录 | 你自己维护的 Python 代码 | ✅ v0.5 完成（v1.0 告警/钉钉待做） |
-| **监控线**（Phase 3 新增） | Prometheus + Grafana + Alertmanager + node_exporter 监控 7 台机器 | 部署开源监控 | ✅ 监控基础（P3-A）完成 |
+| **自研平台线**（简历上的"自研系统"） | **OpsLab Inspector 巡检平台**：Flask 写的 Web 后台，登录、主机资产、巡检任务、SSH 采集 7 类指标、巡检记录、告警中心、钉钉通知、定时巡检、ECharts 仪表盘 | 你自己维护的 Python 代码 | ✅ v1.0 完成 |
+| **监控线**（Phase 3 新增） | Prometheus + Grafana + Alertmanager + node_exporter 监控 7 台机器；Loki + Promtail 集中日志 | 部署开源监控 | ✅ 监控 + 日志完成 |
+| **自动化线**（Phase 4 新增） | Ansible 批量下发配置/健康检查；MySQL 自动备份（mysqldump + timer）→ db02 | 自己写 Playbook / 脚本 | ✅ 完成 |
 
 **三个"看"与"管"的分工（面试常问）**：
 - **Grafana/Prometheus**：解决"**看**"——持续采集指标、画大盘曲线、趋势和容量分析；
-- **自研巡检平台**：解决"**管**"——资产台账、按任务做业务语义巡检（端口、进程、HTTP、磁盘阈值）、留巡检记录、告警闭环（v1.0 做告警合并/恢复/钉钉通知）；
+- **自研巡检平台**：解决"**管**"——资产台账、按任务做业务语义巡检（端口、进程、HTTP、磁盘阈值）、留巡检记录、**告警生成/合并/自动恢复 + 钉钉加签通知 + 定时巡检 + 仪表盘图表**；
+- **Loki/Promtail（Phase 4）**：解决"**查日志**"——7 台节点日志集中到 mon01，Grafana Explore 用 LogQL 检索；
 - 两者互补，不重复造轮子。
 
 ### 节点表（7 台虚拟机，VMware NAT 网络 `192.168.100.0/24`，网关 `.2`）
@@ -34,14 +36,15 @@
 | app02 | 192.168.100.22 | 应用节点 2 | Tomcat 10.1.63（8080） |
 | db01 | 192.168.100.31 | MySQL 主库 | MySQL 8.0.46（3306，可写，binlog） |
 | db02 | 192.168.100.32 | MySQL 从库 | MySQL 8.0.46（3306，只读，super_read_only） |
-| mon01 | 192.168.100.41 | 监控机 | Prometheus(9090) + Grafana(3000) + Alertmanager(9093) + node_exporter(9100) |
+| mon01 | 192.168.100.41 | 监控/日志/自动化控制节点 | Prometheus(9090) + Grafana(3000) + Alertmanager(9093) + **Loki(3100)** + node_exporter(9100) + Promtail(9080) + **Ansible 控制节点** |
 | **VIP** | **192.168.100.100** | 虚拟 IP（Keepalived 管理） | 平时在 lb01，lb01 挂了自动漂 lb02 |
 
-- 7 台机器都装了 `node_exporter`（9100），被 mon01 的 Prometheus 抓取。
+- 7 台机器都装了 `node_exporter`（9100），被 mon01 的 Prometheus 抓取；也都装了 **Promtail**，把系统/Nginx/Tomcat/MySQL 日志推到 mon01 的 Loki。
+- db01 每天 02:00 由 systemd timer 触发 `mysqldump` 备份，自动 scp 到 db02 并保留 7 天。
 - 所有机器：Rocky Linux 9、时区 Asia/Shanghai、chrony 时间同步、SELinux Enforcing、firewalld 开启、ops 用户（wheel + sudo 免密 + SSH 密钥登录，root 禁止 SSH 登录）。
 - 实验环境统一密码/密钥不写进本总结；MySQL/平台连接信息在 `inspector/.env`（本地文件，已 gitignore）。
 
-### 三条核心链路（背下来就能讲项目）
+### 四条核心链路（背下来就能讲项目）
 
 ```text
 ① 用户访问业务链路（高可用）
@@ -51,19 +54,25 @@
    故障：停 app01 → Nginx 自动把请求转给 app02（仍 200）；两台都停才 502；
          停 lb01 的 Keepalived → VIP 漂到 lb02，访问不中断；lb01 恢复 → VIP 自动回切。
 
-② 自研巡检平台链路（v0.5）
-Windows 浏览器 → http://127.0.0.1:5000（Flask；上线后是 app01/app02 的 Gunicorn）
-   → 登录 admin → 巡检任务「立即执行」
+② 自研巡检平台链路（v1.0，Windows 本地运行）
+Windows 浏览器 → http://127.0.0.1:5000（Flask + APScheduler；上线后是 app01/app02 的 Gunicorn）
+   → 登录 admin → 巡检任务「立即执行」（或定时任务按 cron 自动触发）
    → collector.py 用 paramiko + 私钥 ~/.ssh/id_ed25519 SSH 到目标主机（ops 用户）
    → 在目标机执行只读命令：top / free / df / ss / pgrep / curl
    → 解析判定（正常/异常）→ 写入 inspect_runs + inspect_results（db01 的 MySQL）
-   → db01 通过 binlog 实时复制到 db02 → 页面展示巡检记录详情。
+   → alerting.py 处理告警：异常→新建/合并 FIRING 告警并发钉钉；恢复→置 RESOLVED 并发恢复卡片
+   → db01 通过 binlog 实时复制到 db02 → 页面展示巡检记录 / 告警中心 / 仪表盘图表。
 
 ③ 监控链路（P3-A）
 7 台 node_exporter(:9100) ← 每 15 秒被 mon01 的 Prometheus(:9090) 拉取
    → 加载告警规则 opslab-rules.yml（NodeDown / CPU / 内存 / 磁盘）
-   → 告警送 Alertmanager(:9093)（分组去重；钉钉通知待 P3-B）
+   → 告警送 Alertmanager(:9093)（分组去重；钉钉通知由平台 v1.0 负责）
    → Grafana(:3000) 用 Prometheus 做数据源，展示 Node Exporter Full 大盘。
+
+④ 日志链路（P4-A）
+7 台节点 Promtail(:9080，root 运行) 采集 /var/log/messages、Nginx、Tomcat、MySQL 日志
+   → HTTP push 到 mon01 的 Loki(:3100，数据存 /var/lib/loki)
+   → Grafana Explore 选 Loki 数据源，用 LogQL 查：{job="nginx"} / {job="tomcat",host="app01"} 等。
 ```
 
 ---
@@ -76,9 +85,9 @@ Windows 浏览器 → http://127.0.0.1:5000（Flask；上线后是 app01/app02 �
 | **Phase 1** 单机部署 + 平台 v0.1 | 12/24 ~ 12/29 | app01 装 JDK17 + Tomcat 10.1.63（systemd 托管、`catalina.sh run`、JAVA_HOME 自动探测）；db01 装 MySQL 8.0.46（安全初始化、建 opslab 库/账号、3306 只放内网）；lb01 装 Nginx 反代（upstream 指向 app01:8080、SELinux 放行）；A4 演练 200→停 Tomcat→502→恢复；平台 v0.1（Flask + SQLite：登录 + 主机 CRUD） | 截图 `p1-tomcat-browser.png`、`p1-nginx-proxy-200.png`、`p1-nginx-502.png`、`p1-inspector-login.png`、`p1-inspector-hosts.png`；`docs/02-单机部署.md`、`docs/phase1-部署记录.md`、`docs/A1-Tomcat从零精讲.md`、`docs/PartB-Python与平台启动精讲.md` |
 | **Phase 2** 高可用 + 平台 v0.5 | 12/29 ~ 1/1 | **P2-A** app02 装 Tomcat，lb01 upstream 加第二台，故障切换 4 个状态码全 200；**P2-B** lb02 装 Nginx，两台配 Keepalived，VIP 192.168.100.100 漂移+回切均 200；**P2-C** db01→db02 MySQL 主从（ROW binlog、repl 账号、从库 super_read_only），`SHOW REPLICA STATUS` 两个 Yes，同步测试通过；**P2-D** 平台 v0.5：paramiko SSH 采集 7 类巡检项、任务/记录页面、数据库切 db01 MySQL，6 主机 3 任务执行全绿 | 截图 `p2-*`（9 张）；`docs/03-高可用.md`、`docs/phase2-部署记录.md`；快照 `v0.3-p2-ha` |
 | **Phase 3-A** 监控基础 | 1/1 | mon01 装 Prometheus 3.15.1 / Alertmanager 0.34.2 / Grafana 10.2.6 / node_exporter 1.13.1；6 台业务节点装 node_exporter；Prometheus 抓 7 节点 + 自身 **8/8 UP**；配 4 条告警规则；Grafana 加数据源、导入 Node Exporter Full 大盘；修 SELinux 导致 Grafana 连不上 Prometheus 的坑 | 截图 `p3-prometheus-targets.png`、`p3-grafana-overview.png`；`docs/04-监控告警.md`、`docs/phase3-部署记录.md` |
-| **Phase 3-B** 平台 v1.0 | **待做（明天开始）** | 告警中心页面；巡检异常生成/合并/自动恢复告警；钉钉加签通知；APScheduler 定时巡检；仪表盘 ECharts 图表；系统设置页 | 计划产出：`p3-alert-center.png`、钉钉告警/恢复截图、`p3-dashboard-overview.png`、`p3-alert-close-loop.gif` |
-| **Phase 3-C** 故障演练 | 待做 | 停服务/占磁盘触发告警→恢复自动消警，录 GIF | 快照 `v0.4-p3-monitor` |
-| **Phase 4** 日志备份 + Ansible | 待做 | Loki/Promtail 日志（可选）、mysqldump 备份到云机、Ansible 下发配置 | — |
+| **Phase 3-B** 平台 v1.0 | 1/1 ~ 1/2 | 建钉钉测试群 + 自定义机器人（加签），Webhook/密钥写 `.env`；新增 `alerting.py`（告警生成/合并/自动恢复/手动恢复）、`notifier.py`（HMAC-SHA256 加签 + 告警/恢复卡片）、`scheduler.py`（APScheduler 按 cron 定时巡检）、告警中心页、系统设置页（钉钉配置 + 测试发送 + 调度器状态）；仪表盘重写（ECharts 3 图 + 未恢复告警）；`alerts` 表加 `hit_count` 自动迁移；页面时间统一转北京时间 | 截图 `p3-alert-center.png`、`p3-dingtalk-alert.png`、`p3-dingtalk-recovery.png`、`p3-alert-resolved.png`、`p3-dashboard-overview.png`、`p3-settings.png`；`docs/04-监控告警.md` P3-B、`docs/phase3-部署记录.md` |
+| **Phase 3-C** 故障演练 | 1/2 00:05~00:06 | 停 app02 Tomcat → 执行「Web 节点巡检」→ app02 `PORT 8080` WARN + `PROCESS java` CRIT 两条未恢复告警 → 钉钉 2 条告警卡片；启 Tomcat → 再执行 → 61 秒后自动恢复 → 钉钉 2 条恢复卡片（`notify_count=2`） | 截图 `p3-alert-center.png`、`p3-dingtalk-*.png`、`p3-alert-resolved.png`；快照 `v0.4-p3-monitor` |
+| **Phase 4** 日志集中 + 备份 + Ansible | 1/2 | **P4-A** mon01 装 Loki 2.9.17 + 7 台 Promtail（RPM 来自 rpm.grafana.com，Windows 下载后 scp）；采集 system/nginx/tomcat/mysql；Grafana 加 Loki 数据源，修 SELinux 3100 端口类型；**P4-B** db01 `mysqldump` 备份脚本 + systemd timer 每天 02:00 + scp 到 db02 + 7 天保留 + 恢复演练（10 表/6 主机/3 任务/9 记录/3 告警）；**P4-C** mon01 装 Ansible + 7 台免密 + `roles/common`、`roles/nginx`、`deploy.yml`、`check.yml`，修复 python3-libselinux/libsemanage 依赖后实现幂等（`changed=0 failed=0`） | 手册 `docs/05-日志备份与Ansible.md`、`docs/phase4-部署记录.md`、`ansible/`、`configs/loki`、`configs/promtail`、`scripts/backup-mysql.sh`；截图 `p4-grafana-loki-logs.png`、`p4-ansible-playbook.png`（待补） |
 | **Phase 5** 安全 + CI/CD | 待做 | 安全基线、Jenkins 流水线、Gunicorn 部署平台到 app01/app02 + 文件锁 | — |
 | **Phase 6** 收尾展示 | 待做 | 故障演练合集、README 展示、演示视频、简历、GitHub 转 Public（先脱敏） | — |
 
@@ -97,6 +106,12 @@ Windows 浏览器 → http://127.0.0.1:5000（Flask；上线后是 app01/app02 �
 | `p2-hosts-6.png` / `p2-tasks-list.png` / `p2-task-run.png` | 平台 v0.5 六台主机在线 / 3 个巡检任务 / 巡检记录全绿 |
 | `p3-prometheus-targets.png` | Prometheus Targets 8/8 UP |
 | `p3-grafana-overview.png` | Grafana Node Exporter Full 大盘 |
+| `p3-dashboard-overview.png` | 平台仪表盘（ECharts 3 图 + 01-02 异常数据） |
+| `p3-alert-center.png` / `p3-alert-resolved.png` | 告警中心 2 条未恢复 / 恢复后 3 条已恢复 |
+| `p3-dingtalk-alert.png` / `p3-dingtalk-recovery.png` | 钉钉 2 条告警卡片 / 2 条恢复卡片 |
+| `p3-settings.png` | 系统设置（钉钉已配置 + 调度器运行中） |
+| `p4-grafana-loki-logs.png`（待补） | Grafana Explore 查 Loki 日志 |
+| `p4-ansible-playbook.png`（待补） | Ansible PLAY RECAP 全绿 |
 
 ---
 
@@ -288,16 +303,21 @@ server {
 **平台代码文件（`inspector/`）**：
 | 文件 | 作用 |
 | --- | --- |
-| `app.py` | 入口：`create_app()` 工厂函数（读配置、初始化 db/login、注册 5 个蓝图、`db.create_all()` 建表、`ensure_admin()` 建 admin/admin123）；`if __name__ == "__main__": app.run(...)`（被 Gunicorn import 时不会执行 `app.run`） |
-| `config.py` | 读 `.env`：`SECRET_KEY`、`DATABASE_URL`（不配默认 SQLite `opslab.db`，配了就连 db01 MySQL） |
-| `models.py` | 9 张表：`User`、`Host`、`InspectTask`、`InspectTaskHost`、`InspectItem`、`InspectRun`、`InspectResult`、`Alert`（v1.0 用）、`Setting`；密码用 `generate_password_hash`（scrypt 加盐哈希，不存明文） |
-| `auth.py` | 登录 `/login`、退出 `/logout`；`_safe_next()` 防开放重定向；`login_user` 写 session |
-| `collector.py`（v0.5 新增） | 采集器：paramiko 连目标机（每主机一次连接）、7 类巡检项命令构造/解析/判定、`execute_task()` 写 `inspect_runs`/`inspect_results` 并更新 host 状态 |
-| `views/dashboard.py` | 仪表盘统计（主机数、今日巡检次数、活跃告警数） |
+| `app.py` | 入口：`create_app()` 工厂函数（读配置、初始化 db/login、注册 7 个蓝图：auth/dashboard/hosts/tasks/records/alerts/settings、`db.create_all()` 建表、`ensure_schema()` 自动补 `alerts.hit_count` 列、`ensure_admin()` 建 admin/admin123）；`|dt` 过滤器把 UTC 转北京时间；`context_processor` 给侧边栏注入未恢复告警数；`__main__` 里按条件启动 APScheduler（debug reloader 只在子进程启动） |
+| `config.py` | 读 `.env`：`SECRET_KEY`、`DATABASE_URL`（不配默认 SQLite，配了连 db01 MySQL）、`SCHEDULER_ENABLED` |
+| `models.py` | 9 张表：`User`、`Host`、`InspectTask`、`InspectTaskHost`、`InspectItem`、`InspectRun`、`InspectResult`、`Alert`（含 `hit_count` 触发次数、`notify_count` 通知次数、`status` FIRING/RESOLVED）、`Setting`；密码 scrypt 加盐哈希 |
+| `auth.py` | 登录 `/login`、退出 `/logout`；`_safe_next()` 防开放重定向 |
+| `collector.py` | 采集器：paramiko 连目标机、7 类巡检项命令/解析/判定、`execute_task()` 写结果并更新主机状态；每台主机结果交给 `alerting.process_host_results()` 处理告警 |
+| `alerting.py`（v1.0 新增） | 告警服务：异常→同「主机+巡检项+目标」无未恢复告警则新建 FIRING 并发钉钉，已有则合并（`hit_count+1` 不重复发）；恢复正常→置 RESOLVED + 发恢复卡片；`resolve_alert()` 手动恢复 |
+| `notifier.py`（v1.0 新增） | 钉钉自定义机器人：加签（`HMAC-SHA256(secret, timestamp+"\n"+secret)` → Base64 → URL 编码）+ markdown 告警/恢复/测试卡片；配置优先级 settings 表 > `.env`；`python notifier.py --test` 可单测 |
+| `scheduler.py`（v1.0 新增） | APScheduler `BackgroundScheduler` + `CronTrigger.from_crontab(task.cron_expr)`；每个启用任务一个 job（`task-<id>`），任务增删改调用 `sync_jobs()` 同步；`scheduler_status()` 给设置页展示下次执行时间（转 UTC naive 避免重复加 8h） |
+| `views/dashboard.py` | 仪表盘：4 个统计卡片 + 最近 7 天巡检结果/告警趋势/主机状态分布数据 + 未恢复告警列表 |
 | `views/hosts.py` | 主机 CRUD + 搜索筛选（`@hosts_bp.route("")` + `@login_required` 装饰器） |
-| `views/tasks.py`（v0.5 新增） | 巡检任务列表/新建/编辑/删除、`POST /tasks/<id>/run` 立即执行（表单动态增删巡检项 + 校验） |
-| `views/records.py`（v0.5 新增） | 巡检记录列表 `/records`、详情 `/records/<run_id>`（按主机分组展示） |
-| `templates/` | `base.html`（侧边栏+顶栏+flash）、`login.html`、`dashboard.html`、`hosts/*`、`tasks/*`、`records/*` |
+| `views/tasks.py` | 巡检任务列表/新建/编辑/删除、`POST /tasks/<id>/run` 立即执行；cron 表达式校验；任务变更后 `sync_jobs()`；执行 flash 带告警统计 |
+| `views/records.py` | 巡检记录列表 `/records`、详情 `/records/<run_id>`（按主机分组展示） |
+| `views/alerts.py`（v1.0 新增） | 告警中心 `/alerts`：按状态（未恢复/已恢复/全部）、级别、主机筛选；`POST /alerts/<id>/resolve` 手动恢复 |
+| `views/settings.py`（v1.0 新增） | 系统设置 `/settings`：钉钉 Webhook/密钥/通知开关（存 settings 表，Webhook 打码、密钥不回显）、发送测试消息、展示调度器状态与各任务下次执行时间 |
+| `templates/` | `base.html`（侧边栏+告警角标+顶栏+flash）、`login.html`、`dashboard.html`（ECharts）、`hosts/*`、`tasks/*`、`records/*`、`alerts/list.html`、`settings/index.html` |
 
 **7 类巡检项与采集命令（`collector.py`）**：
 | 类型 | 只读采集命令 | target | 判定 |
@@ -314,11 +334,61 @@ server {
 ```ini
 SECRET_KEY=<随机 64 位>
 DATABASE_URL=mysql+pymysql://opslab:<密码URL编码>@192.168.100.31:3306/opslab?charset=utf8mb4
-# 明天 P3-B 会加：DINGTALK_WEBHOOK=... / DINGTALK_SECRET=...
+DINGTALK_WEBHOOK=https://oapi.dingtalk.com/robot/send?access_token=xxxx
+DINGTALK_SECRET=SECxxxxxxxx
+DINGTALK_ENABLED=1
 ```
-> 密码里 `@` 在 URL 中必须编码成 `%40`，否则连接串解析错位。
+> 密码里 `@` 在 URL 中必须编码成 `%40`，否则连接串解析错位。钉钉密钥只在本地 `.env`（或在系统设置页保存到 settings 表），不进 Git。
 
-### 3.11 Git / GitHub
+**告警与定时巡检规则（v1.0 面试重点）**：
+- 告警匹配键 = `host_id + item_type + target`（同一个目标才合并；把任务 target 从 9999 改成 8080 算另一条告警）；
+- 异常：没有 FIRING 告警 → 新建 + 发 1 条钉钉告警卡片（`notify_count=1`）；已有 FIRING → 只更新 `last_at/metric_value`、`hit_count+1`，**不重复发通知**（抑制告警风暴）；
+- 恢复正常：把 FIRING 告警置 `RESOLVED`、记录 `resolved_at`、发 1 条钉钉恢复卡片（`notify_count=2`）；
+- 定时：`python app.py` 时启动 APScheduler；debug 重载模式下只在 `WERKZEUG_RUN_MAIN=true` 子进程启动，避免重复执行；`max_instances=1`；双节点部署再加 `fcntl.flock` 文件锁（Phase 5）；
+- 钉钉加签：`timestamp + "\n" + secret` 做 HMAC-SHA256 → Base64 → URL encode，拼到 Webhook 的 `&timestamp=...&sign=...`。
+
+### 3.11 Loki / Promtail / MySQL 备份 / Ansible（Phase 4）
+
+| 命令 | 干什么 / 参数 |
+| --- | --- |
+| `curl.exe -k -L -o loki-2.9.17.x86_64.rpm https://rpm.grafana.com/Packages/loki-2.9.17.x86_64.rpm` | Windows 下载 Loki RPM（Promtail 同理；虚拟机直连该源很慢，先下载再 scp） |
+| `sudo dnf install -y /tmp/loki-2.9.17.x86_64.rpm /tmp/promtail-2.9.17.x86_64.rpm` | 安装本地 RPM（mon01 装两个；其余 6 台只装 promtail） |
+| `curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:3100/ready` | Loki 就绪检查（刚启动约 10~15 秒后返回 200） |
+| `curl -s http://192.168.100.41:3100/loki/api/v1/labels` | 看 Loki 已有标签（`filename/host/job/log_type`） |
+| `curl -sG http://192.168.100.41:3100/loki/api/v1/query_range --data-urlencode 'query={job="nginx"}' --data-urlencode 'limit=5'` | 用 API 查日志（Grafana Explore 里就是输同样的 LogQL） |
+| `sudo semanage port -a -t http_port_t -p tcp 3100` | 把 3100 标记为 http_port_t，解决 SELinux 拦截 Grafana→Loki（`connect: permission denied`）；改完重启 loki |
+| `sudo firewall-cmd --permanent --add-rich-rule='... port port="3100" ... accept'` | mon01 只允许内网网段访问 Loki |
+| `sudo systemctl start opslab-backup.service` | 手动触发一次 MySQL 备份（oneshot 服务） |
+| `sudo journalctl -u opslab-backup.service -n 10 --no-pager` | 看备份脚本输出（开始/同步/完成） |
+| `systemctl list-timers opslab-backup.timer --no-pager` | 看定时器下次执行时间（每天 02:00） |
+| `sudo ls -lh /data/backup/mysql/` | 看本地备份文件（`opslab-YYYYMMDD-HHMMSS.sql.gz` + `.sha256`，权限 600） |
+| `ssh -o BatchMode=yes ops@192.168.100.32 "cd /data/backup/mysql && sha256sum -c \$(ls *.sha256 \| tail -1)"` | 校验 db02 上的备份完整性（输出 `OK`） |
+| `sudo zcat 备份.sql.gz \| mysql -u root -p opslab_restore_test` | 恢复演练：把备份导入临时库验证（先 `CREATE DATABASE opslab_restore_test`） |
+| `ansible all -m ping`（mon01 上） | 测试 Ansible 到 7 台节点的连通性（全部 `SUCCESS pong`） |
+| `ansible-playbook check.yml` | 只读健康检查：按组 `systemctl is-active` 检查 nginx/keepalived/tomcat/mysqld/监控组件，输出 `PLAY RECAP` 全绿 |
+| `ansible-playbook deploy.yml` | 主 Playbook：common 角色（时区/chronyd/firewalld/node_exporter/Promtail 配置）+ nginx 角色（模板下发反代配置 + restorecon + SELinux 布尔值 + reload） |
+| `ansible-galaxy collection list` | 看已装集合（`ansible.posix`、`community.general` 来自 ansible 7.7 包） |
+
+**Loki/Promtail 配置要点**：
+- Loki `configs/loki/config.yml`：`path_prefix: /var/lib/loki`（RPM 默认 `/tmp/loki` 会被清理）、`analytics.reporting_enabled: false`；
+- Promtail `configs/promtail/promtail.yml.j2`：`clients` 指向 `http://192.168.100.41:3100/loki/api/v1/push`；`positions` 在 `/var/lib/promtail/positions.yaml`；`host` 标签由 `{{ inventory_hostname }}` 渲染；
+- 采集路径：`system`=/var/log/messages；`nginx`=/var/log/nginx/{access,error}.log；`tomcat`=/opt/tomcat/logs/catalina.*.log 与 localhost_access_log.*.txt（**没有 catalina.out**）；`mysql`=/var/log/mysql/mysqld.log；
+- **Promtail 以 root 运行**：`/var/log/messages` 是 600 root，nginx/tomcat 日志目录 750；用 systemd drop-in `configs/promtail/promtail.service.override.conf` 覆盖 `User=root`（生产环境用 ACL/组权限）；
+- 日志量查看（LogQL）：`{job="nginx"}`、`{job="nginx"} |= "502"`、`{job="tomcat", host="app01"}`、`{job="tomcat", log_type="access"}`、`{job="mysql"}`、`{job="system", host="db01"}`。
+
+**备份脚本要点（`scripts/backup-mysql.sh`）**：
+- `mysqldump --defaults-extra-file=/root/.opslab-backup.cnf --single-transaction --routines --triggers --events opslab | gzip -9`；
+- `umask 077` + 远端 `chmod 600`；`gzip -t` 与 `sha256sum` 校验；`scp` 到 db02 `/data/backup/mysql`；本地+远端 `find -mtime +7 -delete`；
+- 凭据文件 `/root/.opslab-backup.cnf`（600，`[client]` 段），密码不出现在命令行/history；db01 root 公钥加入 db02 ops 的 authorized_keys。
+
+**Ansible 要点**：
+- 控制节点 mon01：`sudo dnf install -y ansible`；生成 `~/.ssh/id_ed25519` 并把公钥分发到 7 台节点 ops；
+- `ansible/deploy.yml`：Play1 `hosts: all` → role `common`；Play2 `hosts: lb` → role `nginx`；`become: true`（ops 有 NOPASSWD sudo）；
+- `roles/nginx/templates` 用的是 `configs/nginx/opslab.conf.j2`：`{% for h in groups['app'] %}` 从 inventory 动态取后端 IP，不写死；
+- `ansible.posix.seboolean` 需要目标机有 `python3-libselinux` 和 `python3-libsemanage`（已加入角色）；
+- **幂等**：第二次 `deploy.yml` 7 台全部 `changed=0 failed=0`；`check.yml` 全部 `ok=2 changed=0 failed=0`。
+
+### 3.12 Git / GitHub
 
 | 命令 | 干什么 |
 | --- | --- |
@@ -361,34 +431,45 @@ DATABASE_URL=mysql+pymysql://opslab:<密码URL编码>@192.168.100.31:3306/opslab
 | 18 | Grafana 大盘报 `401 ... dial tcp 127.0.0.1:9090: connect: permission denied` | SELinux 布尔值 `grafana_can_tcp_connect_prometheus_port` 默认 off，Grafana 进程不能连 9090 | `sudo setsebool -P grafana_can_tcp_connect_prometheus_port 1` 后刷新即可 | 和 Nginx 的 `httpd_can_network_connect` 同类：**permission denied 先想 SELinux** |
 | 19 | `git push` 第一次红字 `failed to push some refs`，第二次成功 | 网络抖动/连接超时 | 重试即可；仍不行看是否非快进（需 `git pull --rebase`） | push 前 `git status -sb` 看 ahead 几个 |
 | 20 | 右侧预览面板看不到刚更新的 P2-D 步骤 | 预览缓存没刷新，文件内容没丢（在文档末尾 597 行起） | 重新打开文档/下拉到底部 | 别慌，`grep` 一下文件确认 |
+| 21 | 系统设置页「下次执行」显示 08:30，实际应为 00:30 | APScheduler `next_run_time` 已带时区（00:30+08:00），模板 `\|dt` 过滤器又加了 8 小时 | `scheduler_status()` 先把 `next_run_time` 转成 UTC 无时区，再交给 `\|dt` 加 8 小时 | 时间处理先问：这个 datetime 带不带 tzinfo |
+| 22 | 告警演练中把巡检项 target 从 9998 改成 8080，原告警没有自动恢复 | 告警匹配键是「主机 + 巡检项 + 目标」，target 变了就是另一条告警；原告警只能用「手动恢复」关闭 | 恢复验证要让**同一个 target** 从异常变正常；遗留告警用告警中心手动恢复 | 设计告警合并键要写清楚 |
+| 23 | 钉钉通知测试报错/收不到 | 加签时间戳与密钥不匹配、Webhook 写错、通知开关关闭（页面设置优先于 .env） | 系统设置页点「发送测试消息」看具体 errcode；密钥只在 `.env` 或 settings 表 | 钉钉加签：`HMAC-SHA256(secret, timestamp+"\n"+secret)` → Base64 → URL encode |
+| 24 | Loki 刚启动 `/ready` 返回 503 | Loki 需要约 10~15 秒初始化 ring/ingester 才 ready | 等十几秒再测；`journalctl -u loki` 看 `Loki started` | 503 不一定是挂，先看日志和等待时间 |
+| 25 | Grafana 查 Loki 报 502，日志 `dial tcp 127.0.0.1:3100: connect: permission denied` | SELinux `grafana_t` 只允许连 `http_port_t` 类型端口，3100 未分配类型；没有 loki 专用布尔值 | `sudo semanage port -a -t http_port_t -p tcp 3100` 后重启 loki | 和 Prometheus 布尔值同类：SELinux 网络访问控制 |
+| 26 | Promtail 日志报 `open /var/log/messages: permission denied` | `/var/log/messages` 600 root，nginx/tomcat 日志目录 750，promtail 用户读不到 | systemd drop-in 覆盖 `User=root`（实验环境）；生产用 ACL/组 | 采集 agent 的运行用户必须对日志文件有读权限 |
+| 27 | 恢复演练 `zcat 备份` 报 Permission denied | 备份脚本 `umask 077`，文件 600 root，ops 读不了 | 用 `sudo zcat` 导入 | 安全权限和运维便利要平衡 |
+| 28 | Ansible `seboolean` 报缺 `libselinux-python` / `libsemanage-python` | Rocky 9 minimal 没装 Python SELinux 绑定库 | 角色里加 `dnf: name=[python3-libselinux, python3-libsemanage]` | Ansible 模块报缺 Python 库，就在目标机装对应包 |
+| 29 | `git push` 时本地已 commit 但远端没更新（`ahead 1`） | 第一次 push 超时/被网络打断，没有真正传到 GitHub | 重试 `git push`，用 `git status -sb` / `ls-remote` 核对远端 HEAD | push 后核对一下远端 SHA 最稳 |
 
 ---
 
 ## 五、现在完成了什么 / 后续还要做什么
 
-### 已完成（截至 2027-01-01 01:10）
+### 已完成（截至 2027-01-02 00:40）
 - ✅ **Phase 0**：7 台虚拟机基线环境 + 快照 + 初始化脚本 + 复盘
 - ✅ **Phase 1**：Tomcat（app01）+ MySQL（db01）+ Nginx 反代（lb01）+ 200/502 演练 + 平台 v0.1（登录/主机管理）+ 首次 Git 提交
 - ✅ **Phase 2**：双 Tomcat 负载均衡（app01/app02）→ Keepalived VIP 漂移/回切（lb01/lb02）→ MySQL 主从（db01/db02）→ 平台 v0.5（paramiko 7 类巡检、任务/记录、切 db01 MySQL）
 - ✅ **Phase 3-A**：mon01 Prometheus + Grafana + Alertmanager + node_exporter；7 台 node_exporter；Targets 8/8 UP；4 条告警规则；Grafana 大盘
+- ✅ **Phase 3-B**：平台 v1.0 —— 告警中心、告警生成/合并/自动恢复、钉钉加签通知（告警/恢复卡片）、APScheduler 定时巡检、ECharts 仪表盘、系统设置页；`alerts.hit_count` 自动迁移；时间统一北京时间
+- ✅ **Phase 3-C**：故障闭环演练（停 app02 Tomcat → 2 条未恢复告警 + 钉钉 2 条告警 → 恢复 → 61 秒后自动已恢复 + 钉钉 2 条恢复），截图归档
+- ✅ **Phase 4**：Loki 2.9.17 + 7 台 Promtail 日志集中（Grafana Loki 数据源，SELinux 3100 端口类型）；db01 MySQL 自动备份（systemd timer 每天 02:00 + scp db02 + 7 天保留 + 恢复演练通过）；Ansible 7 台免密 + `roles/common`、`roles/nginx`、`deploy.yml`、`check.yml`，幂等 `changed=0 failed=0`
 - ✅ GitHub 仓库已建并持续推送（Private）：`https://github.com/SDOLE9/opslab`，提交历史真实记录每天进度
-- ✅ 展示截图：Phase 1~3A 共约 20 张，归档 `docs/images/`，已勾选 `docs/截图清单.md`
+- ✅ 展示截图：Phase 1~3C 约 26 张已归档 `docs/images/`；Phase 4 待补 2 张（Loki 日志查询、Ansible 运行）
 
 ### 后续待做（按顺序）
-1. **明天：P3-B 平台 v1.0（代码我来写）**
-   - 先建钉钉群自定义机器人（安全设置选「加签」），把 Webhook 和加签密钥填进 `inspector/.env` 的 `DINGTALK_WEBHOOK` / `DINGTALK_SECRET`（只填本地，不提交）
-   - 功能：告警中心页面；巡检异常自动生成告警 + 同主机同项同目标未恢复告警合并；下次正常自动恢复；钉钉加签通知（告警/恢复各一条）；APScheduler 按 `cron_expr` 定时巡检；仪表盘 ECharts 图表；系统设置页
-2. **P3-C 故障演练**：停 app02 Tomcat 触发告警→钉钉响→恢复→自动消警+恢复通知（录 `p3-alert-close-loop.gif`）；停 node_exporter 看 Prometheus `NodeDown`；造磁盘大文件触发磁盘告警；拍快照 `v0.4-p3-monitor`
-3. **Phase 4**：Loki + Promtail 日志（可选）；MySQL 定时备份（mysqldump + 传到云机）；Ansible 用 `ansible/inventory.ini` 写 Role 批量下发 node_exporter/Prometheus 配置/Nginx 配置（把手工部署变成自动化）
-4. **Phase 5**：平台部署到 app01/app02（Gunicorn + systemd + Nginx 反代，APScheduler 加文件锁防双节点重复巡检）；安全基线加固；Jenkins CI/CD 流水线（拉代码→检查→分发→健康检查→回滚）
-5. **Phase 6**：故障演练合集、重写最终 README（架构图 + 精选截图 + 演示视频）、简历包装、GitHub 转 Public（**先脱敏**：文档里有实验环境密码和本地 IP，公开前检查一遍）、软考报名关注（8 月报名 10 月考试）
+1. **Phase 4 收尾**：补截图 `p4-grafana-loki-logs.png`（Grafana Explore 查 Loki）、`p4-ansible-playbook.png`（Ansible PLAY RECAP 全绿）；7 台拍快照 `v0.5-p4-ops`
+2. **Phase 5 安全 + CI/CD**
+   - 平台部署到 app01/app02：Gunicorn + systemd 托管 + Nginx 反代（VIP 后面挂平台），`inspector` 代码放 app 节点，`.env` 指向 db01 MySQL；APScheduler 用 `fcntl.flock` 文件锁防双节点重复巡检
+   - 安全基线：SSH 加固复核、firewalld rich rule 复核、`sshd -T`、审计/日志、强密码策略等
+   - Jenkins（可放云机或 mon01）：拉代码 → 语法检查/冒烟测试 → 分发到 app01/app02 → 重启 Gunicorn → 健康检查 → 失败自动回滚（脚本 + Pipeline，截图 `p5-jenkins-pipeline.png`）
+3. **Phase 6 收尾展示**：故障演练合集、重写最终 README（架构图 + 精选截图 + 演示视频）、简历包装、GitHub 转 Public（**先脱敏**：文档/配置里的实验密码、公网 IP、钉钉 token 检查一遍）、软考报名关注（8 月报名 10 月考试）
 
 ---
 
 ## 六、面试速记
 
 ### 1 分钟项目介绍（背这个）
-> 我搭了一个 6 节点的 Linux 高可用 Web 集群：入口是 Keepalived 虚拟 IP + 双 Nginx，后端双 Tomcat 做负载均衡，数据库是 MySQL 一主一从用 ROW 格式 binlog 同步；另外自己用 Flask + paramiko 写了一个运维巡检平台，可以录入资产、创建巡检任务，通过 SSH 到各节点采集 CPU、内存、磁盘、负载、端口、进程、HTTP 七类指标，结果落 MySQL 并展示巡检记录；监控侧用 Prometheus + node_exporter + Grafana + Alertmanager 采集 7 台机器指标并配了告警规则。项目里实际踩过 SELinux、MySQL 主从只读、Keepalived 漂移、Nginx 502 等排障。
+> 我搭了一个 6 节点的 Linux 高可用 Web 集群：入口是 Keepalived 虚拟 IP + 双 Nginx，后端双 Tomcat 做负载均衡，数据库是 MySQL 一主一从用 ROW 格式 binlog 同步；另外自己用 Flask + paramiko 写了一个运维巡检平台，可以录入资产、创建巡检任务，通过 SSH 到各节点采集 CPU、内存、磁盘、负载、端口、进程、HTTP 七类指标，结果落 MySQL，异常自动生成/合并告警并通过钉钉加签机器人通知、恢复后自动消警，还支持 APScheduler 定时巡检和 ECharts 仪表盘。监控侧用 Prometheus + node_exporter + Grafana + Alertmanager 采集 7 台机器指标并配了告警规则；日志侧用 Loki + Promtail 把 7 台节点的系统/Nginx/Tomcat/MySQL 日志集中到 Grafana 查询；自动化侧用 Ansible Role 幂等下发配置和做健康检查，MySQL 用 mysqldump + systemd timer 每天备份到 db02 并做过恢复演练。项目里实际踩过 SELinux、MySQL 主从只读、Keepalived 漂移、Nginx 502 等排障。
 
 ### 高频追问要点
 - **Nginx 为什么 502？** 网关拿到请求但连不上后端（`connect() failed 111 Connection refused`）；查后端进程、端口监听、SELinux `httpd_can_network_connect`；上游全挂才 502，一台挂自动切另一台。
@@ -399,12 +480,18 @@ DATABASE_URL=mysql+pymysql://opslab:<密码URL编码>@192.168.100.31:3306/opslab
 - **Prometheus 和你的巡检平台有什么区别？** Prometheus 是时序监控（拉模型、持续采集指标、画趋势、告警规则），平台是运维管理（资产台账、业务语义巡检、巡检记录、告警处置闭环、钉钉通知）；一个解决"看"，一个解决"管"。
 - **Flask 项目结构？** 应用工厂 `create_app()` + 蓝图（auth/dashboard/hosts/tasks/records）；`@route` 注册路由、`@login_required` 包登录检查；`db.create_all()` 建表；SQLAlchemy 9 张表；密码 scrypt 加盐哈希。
 - **paramiko 采集怎么做的？** 读本机 `~/.ssh/id_ed25519` 私钥连接目标机 `ops` 用户，每台主机复用一次连接执行多个只读命令；单项异常不影响其他项；结果落 `inspect_results`，主机状态 online/offline 更新。
-- **定时巡检双节点重复执行怎么办？** 平台部署到 app01/app02 两台时用文件锁（`fcntl.flock`）或数据库锁保证同一时刻只有一个节点执行任务（P3-B/P5 实现）。
+- **告警合并/恢复怎么设计？** 告警键 = `host_id + item_type + target`；异常时已有未恢复告警就合并（`hit_count+1`、刷新最近时间，不重复发通知，抑制告警风暴）；下次巡检恢复正常自动置 RESOLVED 并记录 `resolved_at`；手动恢复用于任务改动后的遗留告警。
+- **钉钉加签怎么做？** 自定义机器人安全设置选「加签」：`timestamp + "\n" + secret` 做 HMAC-SHA256 → Base64 → URL encode，和 `timestamp` 一起拼到 Webhook 查询参数；Webhook/密钥只放本地 `.env` 或 settings 表（页面打码/不回显）。
+- **定时巡检怎么防重复执行？** 单进程内 APScheduler `max_instances=1` + debug 模式只在 reloader 子进程启动；部署到 app01/app02 双节点时用 `fcntl.flock` 文件锁（或数据库锁）保证同一时刻只有一个节点执行。
+- **SELinux 踩过什么（更新版）？** ① 从 `/tmp` mv unit 文件标签变 `user_tmp_t`，systemd 不认，`restorecon` 修复；② Nginx 反代要 `httpd_can_network_connect=1`；③ Grafana 连 Prometheus 要 `grafana_can_tcp_connect_prometheus_port=1`；④ Grafana 连 Loki 3100 被拒，用 `semanage port -a -t http_port_t -p tcp 3100` 把端口标记成 http 类型。
+- **Loki 和 Promtail 分别是什么？** Promtail 是节点上的采集 agent（读日志文件、打 `host/job/log_type` 标签、push 到 Loki）；Loki 是集中存储与查询引擎（只索引标签不全文索引，成本低），Grafana 用 LogQL 查，如 `{job="nginx"} |= "502"`。
+- **备份怎么保证可恢复？** `mysqldump --single-transaction --routines --triggers --events` 一致性导出 → `gzip -t` + `sha256` 校验 → scp 到 db02 → 权限 600 → 保留 7 天；systemd timer 每天 02:00（`Persistent=true` 关机漏跑会补跑）；定期做恢复演练（导入临时库核对表/数据条数）。
+- **Ansible 幂等是什么？** 同一 Playbook 跑多次结果一致：第二次运行 `changed=0 failed=0`；我们实测 `deploy.yml` 第二次 7 台全部 `changed=0`，`check.yml` 只读检查全 `ok`。模板里的 Nginx 后端 IP 从 inventory 的 `app` 组动态渲染，换机器只改 inventory。
 
 ---
 
 ## 七、文档导航 & 学习资源
 
-- 文档索引见 [`docs/README.md`](./README.md)（主线手册 00~04、精讲补课、过程档案、截图清单）。
+- 文档索引见 [`docs/README.md`](./README.md)（主线手册 00~05、精讲补课、过程档案、截图清单）。
 - Python 补课视频（已看完）：B 站 **林粒粒呀**《3小时超快速入门 Python》BV1Jgf6YvE8e（看精选 17 集）+ **码农高天** 装饰器 BV1Gu411Q7JV。
-- 下一步继续：明天先按 `docs/04-监控告警.md` 的 P3-B 计划 + 钉钉机器人创建步骤操作，然后让我写 v1.0 代码。
+- 下一步继续：先补 Phase 4 两张截图（Grafana Explore 查 Loki、Ansible PLAY RECAP）并拍 `v0.5-p4-ops` 快照；然后进 **Phase 5 安全加固 + Jenkins CI/CD**（平台 Gunicorn 部署到 app01/app02 + 文件锁、Jenkins 流水线）。

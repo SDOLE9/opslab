@@ -52,7 +52,7 @@
 
 | 文档 | 说明 |
 | --- | --- |
-| ⭐ [项目总结（Phase 0~3A）](docs/项目总结-Phase0到Phase3A.md) | 复习/面试速记：完整链路、命令速查、代码说明、20 个踩坑 |
+| ⭐ [项目总结（Phase 0~4）](docs/项目总结-Phase0到Phase4.md) | 复习/面试速记：完整链路、命令速查、代码说明、29 个踩坑 |
 | [文档导航](docs/README.md) | 全部文档分类索引与阅读顺序 |
 | [02-单机部署](docs/02-单机部署.md) / [03-高可用](docs/03-高可用.md) / [04-监控告警](docs/04-监控告警.md) / [05-日志备份与Ansible](docs/05-日志备份与Ansible.md) | 各阶段手把手手册 |
 | [phase1](docs/phase1-部署记录.md) / [phase2](docs/phase2-部署记录.md) / [phase3](docs/phase3-部署记录.md) 部署记录 | 真实验证输出与截图证据 |
@@ -74,7 +74,7 @@ opslab/
 │   ├── 00-操作手册.md ~ 04-监控告警.md
 │   ├── phase0-复盘.md / phase1~3-部署记录.md
 │   ├── A1-Tomcat从零精讲.md / PartB-Python与平台启动精讲.md / Python最小补课路线.md
-│   ├── 项目总结-Phase0到Phase3A.md
+│   ├── 项目总结-Phase0到Phase4.md
 │   ├── 截图清单.md
 │   └── images/              # 展示截图（p1-*/p2-*/p3-*）
 ├── configs/                 # 已入库的服务配置（Ansible 会用到）
