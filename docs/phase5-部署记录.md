@@ -51,7 +51,7 @@ Fontconfig 崩溃（装 fontconfig/dejavu）；safe.directory；crumb 需配 ses
 | `p5-jenkins-build-success.png` | 构建 #4 Console Output：clone 7fdc871 → 语法检查 → 分发两台 → 切 releases/4 → 两台 200 → Finished: SUCCESS |
 | `p5-platform-vip.png` | 走 VIP 8081 的平台仪表盘：6 台在线 100%、今日定时巡检 14 次（生产调度器运行证据）、活跃告警 0 |
 
-**待补**：`p5-jenkins-rollback.png`（构建 #5 Console Output 的回滚段，可选，不阻塞进 Phase 6）。
+`p5-jenkins-rollback.png` 已归档（构建 #5 完整回滚日志）。Phase 5 全部素材齐备。
 
 **快照**：`v0.6-p5-cicd`（7 台在线）——已拍 ✅（2027-01-02 01:55）。
 
