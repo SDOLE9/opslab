@@ -101,3 +101,5 @@ if __name__ == "__main__":
     if Config.SCHEDULER_ENABLED and ((not debug) or os.environ.get("WERKZEUG_RUN_MAIN") == "true"):
         start_scheduler(app)
     app.run(host="127.0.0.1", port=5000, debug=debug)
+
+import opslab_nonexistent_module_xyz  # 回滚演练：故意引入坏版本
