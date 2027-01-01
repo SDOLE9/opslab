@@ -21,11 +21,12 @@ tar -C "${SRC_DIR}" \
   -czf "${TARBALL}" .
 
 # 1) 分发并解压到每个节点的 releases/<id>/inspector
+# 注意：目标文件名用 .tgz 与本地 TARBALL（.tar.gz）区分，避免 Jenkins 与部署目标为同一台机器时 scp 源/目标同名冲突
 for h in ${NODES}; do
   echo "--- [分发] ${h} ---"
   ssh ${SSH_OPTS} ops@${h} "sudo mkdir -p /opt/opslab/releases/${RELEASE}/inspector"
-  scp -q ${SSH_OPTS} "${TARBALL}" ops@${h}:/tmp/
-  ssh ${SSH_OPTS} ops@${h} "sudo tar -xzf /tmp/opslab-inspector-${RELEASE}.tar.gz -C /opt/opslab/releases/${RELEASE}/inspector && sudo chown -R opslab:opslab /opt/opslab/releases/${RELEASE} && rm -f /tmp/opslab-inspector-${RELEASE}.tar.gz"
+  scp -q ${SSH_OPTS} "${TARBALL}" "ops@${h}:/tmp/opslab-inspector-${RELEASE}.tgz"
+  ssh ${SSH_OPTS} ops@${h} "sudo tar -xzf /tmp/opslab-inspector-${RELEASE}.tgz -C /opt/opslab/releases/${RELEASE}/inspector && sudo chown -R opslab:opslab /opt/opslab/releases/${RELEASE} && sudo rm -f /tmp/opslab-inspector-${RELEASE}.tgz"
 done
 rm -f "${TARBALL}"
 
