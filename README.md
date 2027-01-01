@@ -35,7 +35,7 @@
 - [x] Phase 1 单机服务 + 平台 v0.1（2026-12-29）
 - [x] Phase 2 高可用 + 平台 v0.5（2027-01-01）
 - [x] Phase 3 监控告警 + 平台 v1.0（2027-01-02：Prometheus/Grafana/Alertmanager + 告警合并恢复 + 钉钉加签 + 定时巡检 + 故障闭环演练）
-- [ ] Phase 4 日志备份 + Ansible
+- [x] Phase 4 日志集中 + MySQL 自动备份 + Ansible 自动化（2027-01-02：Loki/Promtail、mysqldump+timer+恢复演练、Role/Playbook 幂等下发）
 - [ ] Phase 5 安全加固 + CI/CD
 - [ ] Phase 6 故障演练 + 收尾展示
 
@@ -54,7 +54,7 @@
 | --- | --- |
 | ⭐ [项目总结（Phase 0~3A）](docs/项目总结-Phase0到Phase3A.md) | 复习/面试速记：完整链路、命令速查、代码说明、20 个踩坑 |
 | [文档导航](docs/README.md) | 全部文档分类索引与阅读顺序 |
-| [02-单机部署](docs/02-单机部署.md) / [03-高可用](docs/03-高可用.md) / [04-监控告警](docs/04-监控告警.md) | 各阶段手把手手册 |
+| [02-单机部署](docs/02-单机部署.md) / [03-高可用](docs/03-高可用.md) / [04-监控告警](docs/04-监控告警.md) / [05-日志备份与Ansible](docs/05-日志备份与Ansible.md) | 各阶段手把手手册 |
 | [phase1](docs/phase1-部署记录.md) / [phase2](docs/phase2-部署记录.md) / [phase3](docs/phase3-部署记录.md) 部署记录 | 真实验证输出与截图证据 |
 | [截图清单](docs/截图清单.md) | GitHub 展示素材清单 |
 

@@ -16,7 +16,8 @@
 | [01-环境规划.md](./01-环境规划.md) | Phase 0 | 节点表、网络规划、账号规范、快照规范、磁盘系统规范 |
 | [02-单机部署.md](./02-单机部署.md) | Phase 1 | app01 Tomcat、db01 MySQL、lb01 Nginx 反代、A4 200/502 演练、平台 v0.1 本地运行 |
 | [03-高可用.md](./03-高可用.md) | Phase 2 | P2-A 双 Tomcat、P2-B Keepalived VIP、P2-C MySQL 主从、P2-D 平台 v0.5 |
-| [04-监控告警.md](./04-监控告警.md) | Phase 3 | P3-A Prometheus/Grafana/Alertmanager/node_exporter；P3-B 平台 v1.0（待做）；P3-C 演练（待做） |
+| [04-监控告警.md](./04-监控告警.md) | Phase 3 | P3-A Prometheus/Grafana/Alertmanager/node_exporter；P3-B 平台 v1.0（告警中心/钉钉/定时巡检/仪表盘）；P3-C 故障闭环演练 |
+| [05-日志备份与Ansible.md](./05-日志备份与Ansible.md) | Phase 4 | P4-A Loki+Promtail 日志集中；P4-B MySQL 自动备份与恢复演练；P4-C Ansible 角色/Playbook（幂等下发 + 健康检查） |
 
 ## 3. 精讲 / 补课（按需查阅，不用从头读）
 
@@ -33,7 +34,8 @@
 | [phase0-复盘.md](./phase0-复盘.md) | Phase 0 成果、知识点、踩坑、红线、自测题 |
 | [phase1-部署记录.md](./phase1-部署记录.md) | A1/A2/A3/A4/PartB 的真实命令输出与截图证据 |
 | [phase2-部署记录.md](./phase2-部署记录.md) | P2-A 双节点切换、P2-B VIP 漂移回切、P2-C 主从、P2-D 平台 v0.5 验证 |
-| [phase3-部署记录.md](./phase3-部署记录.md) | P3-A 监控部署、Targets 8/8、Grafana 大盘、SELinux 踩坑（P3-B/C 待补） |
+| [phase3-部署记录.md](./phase3-部署记录.md) | P3-A 监控部署、Targets 8/8、Grafana 大盘、SELinux 踩坑；P3-B 平台 v1.0 验证；P3-C 故障闭环演练与钉钉截图 |
+| [phase4-部署记录.md](./phase4-部署记录.md) | P4-A Loki+Promtail 验证与 SELinux 端口类型踩坑；P4-B 备份/恢复演练；P4-C Ansible 幂等验证 |
 
 ## 5. 展示素材
 
@@ -50,10 +52,10 @@
 | Phase 1 单机部署 + 平台 v0.1 | ✅ |
 | Phase 2 高可用 + 平台 v0.5 | ✅ |
 | Phase 3-A 监控基础（Prometheus/Grafana/Alertmanager/node_exporter） | ✅ |
-| Phase 3-B 平台 v1.0（告警中心/钉钉/定时巡检/图表） | ⏳ 下一步（先建钉钉机器人，见 04 文档 P3-B） |
-| Phase 3-C 故障演练 | ⏳ |
-| Phase 4 日志备份 + Ansible | ⏳ |
-| Phase 5 安全 + CI/CD | ⏳ |
+| Phase 3-B 平台 v1.0（告警中心/钉钉/定时巡检/图表） | ✅ |
+| Phase 3-C 故障演练（停 Tomcat → 告警 → 恢复闭环） | ✅ |
+| Phase 4 日志集中 + 备份 + Ansible | ✅（功能完成，待补 2 张展示截图） |
+| Phase 5 安全 + CI/CD | ⏳ 下一步 |
 | Phase 6 故障演练合集 + README/简历/发布 | ⏳ |
 
 ## 维护约定（自己也要遵守）
