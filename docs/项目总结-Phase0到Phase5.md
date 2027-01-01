@@ -1,7 +1,7 @@
-# OpsLab 项目总结（Phase 0 ~ Phase 4）—— 复习手册 & 面试速记
+# OpsLab 项目总结（Phase 0 ~ Phase 5）—— 复习手册 & 面试速记
 
 > 用途：你可能隔几天忘了细节，看这一份就能把整个项目捡起来。
-> 覆盖时间：2026-12-20 ~ 2027-01-02（Phase 0、1、2、3、4 已完成；Phase 5 起待继续）。
+> 覆盖时间：2026-12-20 ~ 2027-01-02（Phase 0 ~ 5 已完成；Phase 6 收尾展示待做）。
 > 想看每一步的原始操作：`docs/README.md` 里有全部文档导航。
 
 ---
@@ -18,6 +18,7 @@
 | **自研平台线**（简历上的"自研系统"） | **OpsLab Inspector 巡检平台**：Flask 写的 Web 后台，登录、主机资产、巡检任务、SSH 采集 7 类指标、巡检记录、告警中心、钉钉通知、定时巡检、ECharts 仪表盘 | 你自己维护的 Python 代码 | ✅ v1.0 完成 |
 | **监控线**（Phase 3 新增） | Prometheus + Grafana + Alertmanager + node_exporter 监控 7 台机器；Loki + Promtail 集中日志 | 部署开源监控 | ✅ 监控 + 日志完成 |
 | **自动化线**（Phase 4 新增） | Ansible 批量下发配置/健康检查；MySQL 自动备份（mysqldump + timer）→ db02 | 自己写 Playbook / 脚本 | ✅ 完成 |
+| **CI/CD 线**（Phase 5 新增） | Jenkins（app02:8082）：推代码 → 语法检查 → 双机发布 → 健康检查 → 失败自动回滚；平台 Gunicorn 双节点生产部署 | 自己写发布/回滚脚本 + Jenkins 作业 | ✅ 完成（含回滚演练） |
 
 **三个"看"与"管"的分工（面试常问）**：
 - **Grafana/Prometheus**：解决"**看**"——持续采集指标、画大盘曲线、趋势和容量分析；
@@ -32,8 +33,8 @@
 | template | 192.168.100.10 | 克隆母机（**保持关机，别动**） | 基线模板 |
 | lb01 | 192.168.100.11 | 主入口 | Nginx + Keepalived（MASTER，优先级 100） |
 | lb02 | 192.168.100.12 | 备入口 | Nginx + Keepalived（BACKUP，优先级 90） |
-| app01 | 192.168.100.21 | 应用节点 1 | Tomcat 10.1.63（8080）；以后也跑 Gunicorn 巡检平台 |
-| app02 | 192.168.100.22 | 应用节点 2 | Tomcat 10.1.63（8080） |
+| app01 | 192.168.100.21 | 应用节点 1 | Tomcat 10.1.63（8080）+ **Gunicorn 巡检平台（5000，有调度器）** |
+| app02 | 192.168.100.22 | 应用节点 2 | Tomcat 10.1.63（8080）+ **Gunicorn 巡检平台（5000）** + **Jenkins(8082)** + 本地 Git 镜像 /srv/git/opslab.git |
 | db01 | 192.168.100.31 | MySQL 主库 | MySQL 8.0.46（3306，可写，binlog） |
 | db02 | 192.168.100.32 | MySQL 从库 | MySQL 8.0.46（3306，只读，super_read_only） |
 | mon01 | 192.168.100.41 | 监控/日志/自动化控制节点 | Prometheus(9090) + Grafana(3000) + Alertmanager(9093) + **Loki(3100)** + node_exporter(9100) + Promtail(9080) + **Ansible 控制节点** |
@@ -88,7 +89,7 @@ Windows 浏览器 → http://127.0.0.1:5000（Flask + APScheduler；上线后是
 | **Phase 3-B** 平台 v1.0 | 1/1 ~ 1/2 | 建钉钉测试群 + 自定义机器人（加签），Webhook/密钥写 `.env`；新增 `alerting.py`（告警生成/合并/自动恢复/手动恢复）、`notifier.py`（HMAC-SHA256 加签 + 告警/恢复卡片）、`scheduler.py`（APScheduler 按 cron 定时巡检）、告警中心页、系统设置页（钉钉配置 + 测试发送 + 调度器状态）；仪表盘重写（ECharts 3 图 + 未恢复告警）；`alerts` 表加 `hit_count` 自动迁移；页面时间统一转北京时间 | 截图 `p3-alert-center.png`、`p3-dingtalk-alert.png`、`p3-dingtalk-recovery.png`、`p3-alert-resolved.png`、`p3-dashboard-overview.png`、`p3-settings.png`；`docs/04-监控告警.md` P3-B、`docs/phase3-部署记录.md` |
 | **Phase 3-C** 故障演练 | 1/2 00:05~00:06 | 停 app02 Tomcat → 执行「Web 节点巡检」→ app02 `PORT 8080` WARN + `PROCESS java` CRIT 两条未恢复告警 → 钉钉 2 条告警卡片；启 Tomcat → 再执行 → 61 秒后自动恢复 → 钉钉 2 条恢复卡片（`notify_count=2`） | 截图 `p3-alert-center.png`、`p3-dingtalk-*.png`、`p3-alert-resolved.png`；快照 `v0.4-p3-monitor` |
 | **Phase 4** 日志集中 + 备份 + Ansible | 1/2 | **P4-A** mon01 装 Loki 2.9.17 + 7 台 Promtail（RPM 来自 rpm.grafana.com，Windows 下载后 scp）；采集 system/nginx/tomcat/mysql；Grafana 加 Loki 数据源，修 SELinux 3100 端口类型；**P4-B** db01 `mysqldump` 备份脚本 + systemd timer 每天 02:00 + scp 到 db02 + 7 天保留 + 恢复演练（10 表/6 主机/3 任务/9 记录/3 告警）；**P4-C** mon01 装 Ansible + 7 台免密 + `roles/common`、`roles/nginx`、`deploy.yml`、`check.yml`，修复 python3-libselinux/libsemanage 依赖后实现幂等（`changed=0 failed=0`） | 手册 `docs/05-日志备份与Ansible.md`、`docs/phase4-部署记录.md`、`ansible/`、`configs/loki`、`configs/promtail`、`scripts/backup-mysql.sh`；截图 `p4-grafana-loki-logs.png`、`p4-ansible-playbook.png`（待补） |
-| **Phase 5** 安全 + CI/CD | 待做 | 安全基线、Jenkins 流水线、Gunicorn 部署平台到 app01/app02 + 文件锁 | — |
+| **Phase 5** 安全 + CI/CD | 1/2 凌晨 | **P5-A** 平台双节点生产部署：opslab 服务用户/venv/Gunicorn systemd（0.0.0.0:5000）/current 软链发布目录/文件锁单实例调度器；lb 8081 反代走 VIP，踩坑 Python3.9 注解、SELinux 8081 transproxy、502；**P5-B** Ansible 7 台下发 SSH 基线（PermitRootLogin no 等）+ fail2ban + MySQL 账号最小化核对，幂等 changed=0；**P5-C** app02 Jenkins war 2.580.3（JRE21+fontconfig）+ init.groovy 自动建 admin/作业 + /srv/git bare 镜像；构建 #4 正常发布 SUCCESS、构建 #5 坏版本自动回滚 releases/4 演练 | 手册 `docs/06-安全与CICD.md`、`docs/phase5-部署记录.md`；`scripts/deploy-inspector.sh`、`scripts/jenkins-ci-build.sh`、`configs/jenkins/`、`configs/systemd/jenkins.service`（截图待补 3 张） |
 | **Phase 6** 收尾展示 | 待做 | 故障演练合集、README 展示、演示视频、简历、GitHub 转 Public（先脱敏） | — |
 
 ### 目前仓库里展示素材（`docs/images/`）
@@ -403,6 +404,20 @@ DINGTALK_ENABLED=1
 
 - `.gitignore` 排除：`.env`、`*.pem`、`*.key`、`.venv/`、`__pycache__/`、`*.db`、`instance/`、`*.log`、`backups/` 等；
 - `.gitattributes`：`*.sh`、`*.service`、`*.conf` 强制 LF（防 Windows CRLF 导致 Linux 脚本 `/bin/bash^M` 报错）；
+
+### 3.13 平台部署 / Jenkins CI/CD / 安全核查（Phase 5）
+
+| 命令 | 干什么 |
+| --- | --- |
+| `curl http://192.168.100.100:8081/login` | 平台入口健康检查（VIP → lb 8081 → app Gunicorn 5000），200 正常 |
+| `systemctl is-active opslab-inspector` | app01/app02 平台服务状态（Gunicorn 2 worker） |
+| `readlink -f /opt/opslab/current` | 看当前生效的发布版本软链（releases/N） |
+| `sudo ln -sfn /opt/opslab/releases/<N> /opt/opslab/current && sudo systemctl restart opslab-inspector` | 手动发布/回滚兜底操作 |
+| `git push ci main` | 推送到 app02 本地 Git 镜像（Jenkins 构建源）；`git push origin main` 推 GitHub |
+| Jenkins Web `http://192.168.100.22:8082`（admin / OpsLab@2026） | 点 Build Now 触发 `opslab-deploy` 作业 |
+| `sudo journalctl -u jenkins -f` | Jenkins 运行日志 |
+| `sudo sshd -T \| grep -E 'permitrootlogin\|maxauthtries'` | SSH 加固生效核查 |
+| `sudo fail2ban-client status sshd` | fail2ban SSH 防爆破状态（Currently banned） |
 - 仓库地址：`https://github.com/SDOLE9/opslab`（当前 Private，最终展示前再改 Public + 脱敏检查）。
 
 ---
@@ -440,12 +455,20 @@ DINGTALK_ENABLED=1
 | 27 | 恢复演练 `zcat 备份` 报 Permission denied | 备份脚本 `umask 077`，文件 600 root，ops 读不了 | 用 `sudo zcat` 导入 | 安全权限和运维便利要平衡 |
 | 28 | Ansible `seboolean` 报缺 `libselinux-python` / `libsemanage-python` | Rocky 9 minimal 没装 Python SELinux 绑定库 | 角色里加 `dnf: name=[python3-libselinux, python3-libsemanage]` | Ansible 模块报缺 Python 库，就在目标机装对应包 |
 | 29 | `git push` 时本地已 commit 但远端没更新（`ahead 1`） | 第一次 push 超时/被网络打断，没有真正传到 GitHub | 重试 `git push`，用 `git status -sb` / `ls-remote` 核对远端 HEAD | push 后核对一下远端 SHA 最稳 |
+| 30 | Gunicorn worker 起不来：`TypeError: unsupported operand for \|` | 服务器 Python 3.9 不支持 `str \| None` 注解（3.10+），import 时注解被求值 | auth.py 顶部加 `from __future__ import annotations`（注解字符串化延迟求值） | 开发机/服务器 Python 版本要一致或有兼容层 |
+| 31 | lb01/lb02 nginx 起不来：`bind 8081 Permission denied` | SELinux 中 8081 已被占用为 `transproxy_port_t`（squid），httpd_t 不能绑 | `semanage port -m -t http_port_t -p tcp 8081`（**-m 修改**，-a 会报已存在） | 挑端口前先 `semanage port -l \| grep <端口>` 查占用 |
+| 32 | lb 反代平台 502 | Gunicorn 绑 127.0.0.1:5000，跨机请求进不来 | 改绑 `0.0.0.0:5000` + firewalld 只放行内网网段 | 本机调试绑定和对外服务绑定的区别 |
+| 33 | SSH 公钥分发「成功」但免密认证失败 | 双引号 SSH 命令里 `$key` 被本地展开，`grep -qF ""` 恒为真，公钥根本没写入 | 公钥写文件 scp 过去，heredoc(<<'EOS') 里逐行判断追加 | 远端变量要在单引号 heredoc 里执行 |
+| 34 | Jenkins 启动循环退出：`older than minimum required (Java 21)` | Jenkins 2.580 只支持 Java 21/25，系统是 17 | 装 `java-21-openjdk-headless`，systemd 用 `/usr/lib/jvm/jre-21/bin/java` 绝对路径 | 系统默认 Java 和服务专用 Java 分离 |
+| 35 | Jenkins Java 21 后仍崩：`Fontconfig head is null` | headless Java 缺字体配置 | `dnf install -y fontconfig dejavu-sans-fonts` | Linux 服务器跑 Java 图形相关代码要装字体 |
+| 36 | Jenkins 构建 2 失败：`scripts/deploy-inspector.sh: No such file or directory` | Phase 5 新文件忘了 `git commit`，bare 镜像仓库里没有 | 补提交再构建 | CI 构建的是仓库内容，本地文件 ≠ 仓库文件 |
+| 37 | 构建 3 scp 报 `dest open Permission denied` | Jenkins 在 app02，分发目标含本机，scp 源/目标同名且属主不同 | 发布脚本目标改 `.tgz` 后缀避开同名 | 发布目标包含构建机自身时注意路径冲突 |
 
 ---
 
 ## 五、现在完成了什么 / 后续还要做什么
 
-### 已完成（截至 2027-01-02 00:40）
+### 已完成（截至 2027-01-02 02:30）
 - ✅ **Phase 0**：7 台虚拟机基线环境 + 快照 + 初始化脚本 + 复盘
 - ✅ **Phase 1**：Tomcat（app01）+ MySQL（db01）+ Nginx 反代（lb01）+ 200/502 演练 + 平台 v0.1（登录/主机管理）+ 首次 Git 提交
 - ✅ **Phase 2**：双 Tomcat 负载均衡（app01/app02）→ Keepalived VIP 漂移/回切（lb01/lb02）→ MySQL 主从（db01/db02）→ 平台 v0.5（paramiko 7 类巡检、任务/记录、切 db01 MySQL）
@@ -453,23 +476,20 @@ DINGTALK_ENABLED=1
 - ✅ **Phase 3-B**：平台 v1.0 —— 告警中心、告警生成/合并/自动恢复、钉钉加签通知（告警/恢复卡片）、APScheduler 定时巡检、ECharts 仪表盘、系统设置页；`alerts.hit_count` 自动迁移；时间统一北京时间
 - ✅ **Phase 3-C**：故障闭环演练（停 app02 Tomcat → 2 条未恢复告警 + 钉钉 2 条告警 → 恢复 → 61 秒后自动已恢复 + 钉钉 2 条恢复），截图归档
 - ✅ **Phase 4**：Loki 2.9.17 + 7 台 Promtail 日志集中（Grafana Loki 数据源，SELinux 3100 端口类型）；db01 MySQL 自动备份（systemd timer 每天 02:00 + scp db02 + 7 天保留 + 恢复演练通过）；Ansible 7 台免密 + `roles/common`、`roles/nginx`、`deploy.yml`、`check.yml`，幂等 `changed=0 failed=0`
+- ✅ **Phase 5**：平台 Gunicorn 双节点生产部署（VIP:8081 入口、current 软链发布、文件锁单实例调度器）；安全基线 Ansible 7 台下发（SSH 禁 root/fail2ban/权限最小化，幂等）；Jenkins 2.580.3（app02:8082）+ init.groovy 自动化 + 本地 Git 镜像；构建 #4 正常发布 SUCCESS、构建 #5 坏版本自动回滚演练通过
 - ✅ GitHub 仓库已建并持续推送（Private）：`https://github.com/SDOLE9/opslab`，提交历史真实记录每天进度
-- ✅ 展示截图：Phase 1~4 共 27 张已归档 `docs/images/`（含 Loki 日志查询、Ansible PLAY RECAP）
+- ✅ 展示截图：Phase 1~4 共 27 张已归档；Phase 5 待补 3 张 `docs/images/`（含 Loki 日志查询、Ansible PLAY RECAP）
 
 ### 后续待做（按顺序）
-1. **Phase 4 收尾**：7 台拍快照 `v0.5-p4-ops`（两张展示截图已归档）
-2. **Phase 5 安全 + CI/CD**
-   - 平台部署到 app01/app02：Gunicorn + systemd 托管 + Nginx 反代（VIP 后面挂平台），`inspector` 代码放 app 节点，`.env` 指向 db01 MySQL；APScheduler 用 `fcntl.flock` 文件锁防双节点重复巡检
-   - 安全基线：SSH 加固复核、firewalld rich rule 复核、`sshd -T`、审计/日志、强密码策略等
-   - Jenkins（可放云机或 mon01）：拉代码 → 语法检查/冒烟测试 → 分发到 app01/app02 → 重启 Gunicorn → 健康检查 → 失败自动回滚（脚本 + Pipeline，截图 `p5-jenkins-pipeline.png`）
-3. **Phase 6 收尾展示**：故障演练合集、重写最终 README（架构图 + 精选截图 + 演示视频）、简历包装、GitHub 转 Public（**先脱敏**：文档/配置里的实验密码、公网 IP、钉钉 token 检查一遍）、软考报名关注（8 月报名 10 月考试）
+1. **Phase 5 收尾**：补 3 张截图（`p5-jenkins-build-success.png` 构建 #4 日志、`p5-jenkins-rollback.png` 构建 #5 回滚日志、`p5-platform-vip.png` 浏览器访问 8081 平台页面）→ 7 台拍快照 `v0.6-p5-cicd`
+2. **Phase 6 收尾展示**：故障演练合集、重写最终 README（架构图 + 精选截图 + 演示视频）、简历包装、GitHub 转 Public（**先脱敏**：文档/配置里的实验密码、公网 IP、钉钉 token 检查一遍）、软考报名关注（8 月报名 10 月考试）
 
 ---
 
 ## 六、面试速记
 
 ### 1 分钟项目介绍（背这个）
-> 我搭了一个 6 节点的 Linux 高可用 Web 集群：入口是 Keepalived 虚拟 IP + 双 Nginx，后端双 Tomcat 做负载均衡，数据库是 MySQL 一主一从用 ROW 格式 binlog 同步；另外自己用 Flask + paramiko 写了一个运维巡检平台，可以录入资产、创建巡检任务，通过 SSH 到各节点采集 CPU、内存、磁盘、负载、端口、进程、HTTP 七类指标，结果落 MySQL，异常自动生成/合并告警并通过钉钉加签机器人通知、恢复后自动消警，还支持 APScheduler 定时巡检和 ECharts 仪表盘。监控侧用 Prometheus + node_exporter + Grafana + Alertmanager 采集 7 台机器指标并配了告警规则；日志侧用 Loki + Promtail 把 7 台节点的系统/Nginx/Tomcat/MySQL 日志集中到 Grafana 查询；自动化侧用 Ansible Role 幂等下发配置和做健康检查，MySQL 用 mysqldump + systemd timer 每天备份到 db02 并做过恢复演练。项目里实际踩过 SELinux、MySQL 主从只读、Keepalived 漂移、Nginx 502 等排障。
+> 我搭了一个 6 节点的 Linux 高可用 Web 集群：入口是 Keepalived 虚拟 IP + 双 Nginx，后端双 Tomcat 做负载均衡，数据库是 MySQL 一主一从用 ROW 格式 binlog 同步；另外自己用 Flask + paramiko 写了一个运维巡检平台，可以录入资产、创建巡检任务，通过 SSH 到各节点采集 CPU、内存、磁盘、负载、端口、进程、HTTP 七类指标，结果落 MySQL，异常自动生成/合并告警并通过钉钉加签机器人通知、恢复后自动消警，还支持 APScheduler 定时巡检和 ECharts 仪表盘。监控侧用 Prometheus + node_exporter + Grafana + Alertmanager 采集 7 台机器指标并配了告警规则；日志侧用 Loki + Promtail 把 7 台节点的系统/Nginx/Tomcat/MySQL 日志集中到 Grafana 查询；自动化侧用 Ansible Role 幂等下发配置和做健康检查，MySQL 用 mysqldump + systemd timer 每天备份到 db02 并做过恢复演练；巡检平台本身用 Gunicorn + systemd 部署成双节点生产服务（VIP 统一入口），并用 Jenkins 做了 CI/CD：推代码到 Git 镜像自动触发构建，语法检查后打包发布到两台节点、健康检查不过自动回滚到上一版本（做过回滚演练）。项目里实际踩过 SELinux、MySQL 主从只读、Keepalived 漂移、Nginx 502、Python 3.9 注解兼容等排障。
 
 ### 高频追问要点
 - **Nginx 为什么 502？** 网关拿到请求但连不上后端（`connect() failed 111 Connection refused`）；查后端进程、端口监听、SELinux `httpd_can_network_connect`；上游全挂才 502，一台挂自动切另一台。
@@ -487,11 +507,16 @@ DINGTALK_ENABLED=1
 - **Loki 和 Promtail 分别是什么？** Promtail 是节点上的采集 agent（读日志文件、打 `host/job/log_type` 标签、push 到 Loki）；Loki 是集中存储与查询引擎（只索引标签不全文索引，成本低），Grafana 用 LogQL 查，如 `{job="nginx"} |= "502"`。
 - **备份怎么保证可恢复？** `mysqldump --single-transaction --routines --triggers --events` 一致性导出 → `gzip -t` + `sha256` 校验 → scp 到 db02 → 权限 600 → 保留 7 天；systemd timer 每天 02:00（`Persistent=true` 关机漏跑会补跑）；定期做恢复演练（导入临时库核对表/数据条数）。
 - **Ansible 幂等是什么？** 同一 Playbook 跑多次结果一致：第二次运行 `changed=0 failed=0`；我们实测 `deploy.yml` 第二次 7 台全部 `changed=0`，`check.yml` 只读检查全 `ok`。模板里的 Nginx 后端 IP 从 inventory 的 `app` 组动态渲染，换机器只改 inventory。
+- **你的 CI/CD 流水线做了什么？** Jenkins freestyle 作业：从本地 Git 镜像 clone → venv Python 3.9 对全部 .py 做 ast.parse 语法检查 → 打包 tar（排除 .env）scp 到 app01/app02 解压到 releases/<构建号> → 切 current 软链 → 重启 systemd → 两台 GET /login 必须 200，任一失败自动切回上一版本并重启（回滚）。实测构建 #4 发布 SUCCESS、#5 坏版本自动回滚。
+- **回滚怎么实现的？** 发布前先记录每个节点的 `readlink /opt/opslab/current`（上一版本），健康检查失败就 `ln -sfn` 切回旧版本并重启服务。版本目录保留（release 3/4/5 都在），所以回滚是秒级切软链，不是重新构建。
+- **双节点定时巡检怎么防重复？** 两层：进程内 APScheduler `max_instances=1` + `/tmp/opslab-scheduler.lock` flock 文件锁（防一台机器 2 个 worker 重复）；跨节点用环境变量主备式（app01 启用调度器、app02 不启用），生产可升级 MySQL GET_LOCK。
+- **Python 3.9 跑 3.10 代码报什么错？** `TypeError: unsupported operand type(s) for |`——`str | None` 注解在 import 时被求值，3.9 没有 PEP 604。解法：模块顶部加 `from __future__ import annotations` 让注解延迟为字符串；根治是统一 Python 版本。
+- **安全基线做了什么？** SSH：PermitRootLogin no、MaxAuthTries、LoginGraceTime；fail2ban（10 分钟失败 5 次封 10 分钟，systemd journal 后端）；MySQL 应用账号只授单库权限 + 来源网段白名单；.env/备份/私钥 600；Grafana/Jenkins 改出厂凭据 + 关匿名。全部用 Ansible 下发，幂等可重复执行。
 
 ---
 
 ## 七、文档导航 & 学习资源
 
-- 文档索引见 [`docs/README.md`](./README.md)（主线手册 00~05、精讲补课、过程档案、截图清单）。
+- 文档索引见 [`docs/README.md`](./README.md)（主线手册 00~06、精讲补课、过程档案、截图清单）。
 - Python 补课视频（已看完）：B 站 **林粒粒呀**《3小时超快速入门 Python》BV1Jgf6YvE8e（看精选 17 集）+ **码农高天** 装饰器 BV1Gu411Q7JV。
-- 下一步继续：先补 Phase 4 两张截图（Grafana Explore 查 Loki、Ansible PLAY RECAP）并拍 `v0.5-p4-ops` 快照；然后进 **Phase 5 安全加固 + Jenkins CI/CD**（平台 Gunicorn 部署到 app01/app02 + 文件锁、Jenkins 流水线）。
+- 下一步继续：补 Phase 5 三张截图（Jenkins 构建成功/回滚日志/平台 8081 页面）并拍 `v0.6-p5-cicd` 快照；然后进 **Phase 6 收尾展示**（README 重写、简历、脱敏转 Public）。

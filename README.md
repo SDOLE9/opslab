@@ -36,7 +36,7 @@
 - [x] Phase 2 高可用 + 平台 v0.5（2027-01-01）
 - [x] Phase 3 监控告警 + 平台 v1.0（2027-01-02：Prometheus/Grafana/Alertmanager + 告警合并恢复 + 钉钉加签 + 定时巡检 + 故障闭环演练）
 - [x] Phase 4 日志集中 + MySQL 自动备份 + Ansible 自动化（2027-01-02：Loki/Promtail、mysqldump+timer+恢复演练、Role/Playbook 幂等下发）
-- [ ] Phase 5 安全加固 + CI/CD
+- [x] Phase 5 安全加固 + CI/CD（2027-01-02：平台 Gunicorn 双节点上线、SSH/fail2ban 基线、Jenkins 自动发布 + 回滚演练）
 - [ ] Phase 6 故障演练 + 收尾展示
 
 ## 核心亮点
@@ -52,9 +52,9 @@
 
 | 文档 | 说明 |
 | --- | --- |
-| ⭐ [项目总结（Phase 0~4）](docs/项目总结-Phase0到Phase4.md) | 复习/面试速记：完整链路、命令速查、代码说明、29 个踩坑 |
+| ⭐ [项目总结（Phase 0~5）](docs/项目总结-Phase0到Phase5.md) | 复习/面试速记：完整链路、命令速查、代码说明、29 个踩坑 |
 | [文档导航](docs/README.md) | 全部文档分类索引与阅读顺序 |
-| [02-单机部署](docs/02-单机部署.md) / [03-高可用](docs/03-高可用.md) / [04-监控告警](docs/04-监控告警.md) / [05-日志备份与Ansible](docs/05-日志备份与Ansible.md) | 各阶段手把手手册 |
+| [02-单机部署](docs/02-单机部署.md) / [03-高可用](docs/03-高可用.md) / [04-监控告警](docs/04-监控告警.md) / [05-日志备份与Ansible](docs/05-日志备份与Ansible.md) / [06-安全与CICD](docs/06-安全与CICD.md) | 各阶段手把手手册 |
 | [phase1](docs/phase1-部署记录.md) / [phase2](docs/phase2-部署记录.md) / [phase3](docs/phase3-部署记录.md) 部署记录 | 真实验证输出与截图证据 |
 | [截图清单](docs/截图清单.md) | GitHub 展示素材清单 |
 
@@ -74,7 +74,7 @@ opslab/
 │   ├── 00-操作手册.md ~ 04-监控告警.md
 │   ├── phase0-复盘.md / phase1~3-部署记录.md
 │   ├── A1-Tomcat从零精讲.md / PartB-Python与平台启动精讲.md / Python最小补课路线.md
-│   ├── 项目总结-Phase0到Phase4.md
+│   ├── 项目总结-Phase0到Phase5.md
 │   ├── 截图清单.md
 │   └── images/              # 展示截图（p1-*/p2-*/p3-*）
 ├── configs/                 # 已入库的服务配置（Ansible 会用到）

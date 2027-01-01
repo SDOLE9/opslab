@@ -1,12 +1,12 @@
 # 文档导航（docs/）
 
-> 文档不少，按下面分类看就不乱了。**忘了前面做过什么 → 直接看 [项目总结-Phase0到Phase4.md](./项目总结-Phase0到Phase4.md)。**
+> 文档不少，按下面分类看就不乱了。**忘了前面做过什么 → 直接看 [项目总结-Phase0到Phase5.md](./项目总结-Phase0到Phase5.md)。**
 
 ## 1. 先看这份（复习 / 面试速记）
 
 | 文档 | 内容 | 什么时候看 |
 | --- | --- | --- |
-| [项目总结-Phase0到Phase4.md](./项目总结-Phase0到Phase4.md) | 一页看懂项目、四条完整链路、时间线、命令速查表、代码文件说明、29 个踩坑合集、已完成/待办、面试速记 | 忘了细节、面试前复习 |
+| [项目总结-Phase0到Phase5.md](./项目总结-Phase0到Phase5.md) | 一页看懂项目、四条完整链路、时间线、命令速查表、代码文件说明、29 个踩坑合集、已完成/待办、面试速记 | 忘了细节、面试前复习 |
 
 ## 2. 主线手册（按阶段一步步做的教程）
 
@@ -18,6 +18,7 @@
 | [03-高可用.md](./03-高可用.md) | Phase 2 | P2-A 双 Tomcat、P2-B Keepalived VIP、P2-C MySQL 主从、P2-D 平台 v0.5 |
 | [04-监控告警.md](./04-监控告警.md) | Phase 3 | P3-A Prometheus/Grafana/Alertmanager/node_exporter；P3-B 平台 v1.0（告警中心/钉钉/定时巡检/仪表盘）；P3-C 故障闭环演练 |
 | [05-日志备份与Ansible.md](./05-日志备份与Ansible.md) | Phase 4 | P4-A Loki+Promtail 日志集中；P4-B MySQL 自动备份与恢复演练；P4-C Ansible 角色/Playbook（幂等下发 + 健康检查） |
+| [06-安全与CICD.md](./06-安全与CICD.md) | Phase 5 | P5-A 平台双节点 Gunicorn 部署 + 文件锁；P5-B 安全基线（SSH/fail2ban/最小权限）；P5-C Jenkins 自动构建发布与回滚 |
 
 ## 3. 精讲 / 补课（按需查阅，不用从头读）
 
@@ -36,6 +37,7 @@
 | [phase2-部署记录.md](./phase2-部署记录.md) | P2-A 双节点切换、P2-B VIP 漂移回切、P2-C 主从、P2-D 平台 v0.5 验证 |
 | [phase3-部署记录.md](./phase3-部署记录.md) | P3-A 监控部署、Targets 8/8、Grafana 大盘、SELinux 踩坑；P3-B 平台 v1.0 验证；P3-C 故障闭环演练与钉钉截图 |
 | [phase4-部署记录.md](./phase4-部署记录.md) | P4-A Loki+Promtail 验证与 SELinux 端口类型踩坑；P4-B 备份/恢复演练；P4-C Ansible 幂等验证 |
+| [phase5-部署记录.md](./phase5-部署记录.md) | P5-A 平台上线踩坑（Python3.9 注解/SELinux 8081/502）；P5-B 加固验证；P5-C 构建 #4 成功与 #5 回滚演练 |
 
 ## 5. 展示素材
 
@@ -55,7 +57,7 @@
 | Phase 3-B 平台 v1.0（告警中心/钉钉/定时巡检/图表） | ✅ |
 | Phase 3-C 故障演练（停 Tomcat → 告警 → 恢复闭环） | ✅ |
 | Phase 4 日志集中 + 备份 + Ansible | ✅ |
-| Phase 5 安全 + CI/CD | ⏳ 下一步 |
+| Phase 5 安全加固 + CI/CD | ✅（功能完成，待补 3 张展示截图） |
 | Phase 6 故障演练合集 + README/简历/发布 | ⏳ |
 
 ## 维护约定（自己也要遵守）

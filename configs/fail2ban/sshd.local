@@ -1,0 +1,9 @@
+# fail2ban SSH 防爆破 jail（Ansible 下发到 /etc/fail2ban/jail.d/sshd.local）
+# 10 分钟内失败 5 次 → 封禁 10 分钟；Rocky 9 默认用 systemd journal 作为后端
+[sshd]
+enabled  = true
+port     = ssh
+maxretry = 5
+findtime = 600
+bantime  = 600
+backend  = systemd
