@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily OpsLab MySQL backup at 02:00
+
+[Timer]
+OnCalendar=*-*-* 02:00:00
+Persistent=true
+Unit=opslab-backup.service
+
+[Install]
+WantedBy=timers.target

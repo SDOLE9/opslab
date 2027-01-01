@@ -1,0 +1,16 @@
+---
+# OpsLab Ansible 主 Playbook
+# 用法（在 mon01 上执行）：
+#   ansible-playbook deploy.yml            # 基线 + Nginx 配置下发
+#   ansible-playbook check.yml             # 全节点关键服务只读检查
+- name: Play 1 - 全节点基线（时区/chronyd/firewalld/node_exporter/Promtail）
+  hosts: all
+  become: true
+  roles:
+    - common
+
+- name: Play 2 - 负载均衡节点（Nginx 反向代理配置 + SELinux 布尔值）
+  hosts: lb
+  become: true
+  roles:
+    - nginx

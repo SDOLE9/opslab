@@ -1,0 +1,54 @@
+---
+# OpsLab 全节点关键服务健康检查（只读，不修改任何配置）
+# 用法：ansible-playbook check.yml
+- name: 检查负载均衡节点
+  hosts: lb
+  become: true
+  tasks:
+    - name: 检查 nginx / keepalived / node_exporter / promtail 是否 active
+      ansible.builtin.command: "systemctl is-active {{ item }}"
+      loop:
+        - nginx
+        - keepalived
+        - node_exporter
+        - promtail
+      changed_when: false
+
+- name: 检查应用节点
+  hosts: app
+  become: true
+  tasks:
+    - name: 检查 tomcat / node_exporter / promtail 是否 active
+      ansible.builtin.command: "systemctl is-active {{ item }}"
+      loop:
+        - tomcat
+        - node_exporter
+        - promtail
+      changed_when: false
+
+- name: 检查数据库节点
+  hosts: db
+  become: true
+  tasks:
+    - name: 检查 mysqld / node_exporter / promtail 是否 active
+      ansible.builtin.command: "systemctl is-active {{ item }}"
+      loop:
+        - mysqld
+        - node_exporter
+        - promtail
+      changed_when: false
+
+- name: 检查监控节点
+  hosts: mon
+  become: true
+  tasks:
+    - name: 检查 prometheus / alertmanager / grafana / loki / node_exporter / promtail 是否 active
+      ansible.builtin.command: "systemctl is-active {{ item }}"
+      loop:
+        - prometheus
+        - prometheus-alertmanager
+        - grafana-server
+        - loki
+        - node_exporter
+        - promtail
+      changed_when: false

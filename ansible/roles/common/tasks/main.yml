@@ -1,0 +1,63 @@
+---
+- name: 设置时区为 Asia/Shanghai
+  community.general.timezone:
+    name: Asia/Shanghai
+
+- name: 确保时间同步服务 chronyd 运行并开机自启
+  ansible.builtin.service:
+    name: chronyd
+    state: started
+    enabled: true
+
+- name: 确保防火墙 firewalld 运行并开机自启
+  ansible.builtin.service:
+    name: firewalld
+    state: started
+    enabled: true
+
+- name: 确保 node_exporter 已安装
+  ansible.builtin.dnf:
+    name: node-exporter
+    state: present
+
+- name: 确保 node_exporter 运行并开机自启
+  ansible.builtin.service:
+    name: node_exporter
+    state: started
+    enabled: true
+
+- name: 下发 Promtail 采集配置（按 inventory_hostname 渲染 host 标签）
+  ansible.builtin.template:
+    src: "{{ playbook_dir }}/../configs/promtail/promtail.yml.j2"
+    dest: /etc/promtail/config.yml
+    owner: root
+    group: root
+    mode: "0644"
+  notify: restart promtail
+
+- name: 修正 Promtail 配置的 SELinux 上下文
+  ansible.builtin.command: restorecon -v /etc/promtail/config.yml
+  changed_when: false
+
+- name: 确保 Promtail systemd drop-in 目录存在
+  ansible.builtin.file:
+    path: /etc/systemd/system/promtail.service.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: 下发 Promtail systemd drop-in（以 root 读取系统/Nginx/Tomcat 日志）
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../configs/promtail/promtail.service.override.conf"
+    dest: /etc/systemd/system/promtail.service.d/override.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: restart promtail
+
+- name: 确保 Promtail 运行并开机自启
+  ansible.builtin.service:
+    name: promtail
+    state: started
+    enabled: true

@@ -1,0 +1,37 @@
+---
+- name: 确保 nginx 已安装
+  ansible.builtin.dnf:
+    name: nginx
+    state: present
+
+- name: 下发 Nginx 反向代理配置（后端 IP 来自 inventory 的 app 组）
+  ansible.builtin.template:
+    src: "{{ playbook_dir }}/../configs/nginx/opslab.conf.j2"
+    dest: /etc/nginx/conf.d/opslab.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: reload nginx
+
+- name: 修正 Nginx 配置的 SELinux 上下文
+  ansible.builtin.command: restorecon -v /etc/nginx/conf.d/opslab.conf
+  changed_when: false
+
+- name: 安装 SELinux Python 依赖（ansible.posix.seboolean 模块需要）
+  ansible.builtin.dnf:
+    name:
+      - python3-libselinux
+      - python3-libsemanage
+    state: present
+
+- name: 开启 SELinux httpd_can_network_connect（允许 Nginx 反代到 8080）
+  ansible.posix.seboolean:
+    name: httpd_can_network_connect
+    state: true
+    persistent: true
+
+- name: 确保 nginx 运行并开机自启
+  ansible.builtin.service:
+    name: nginx
+    state: started
+    enabled: true

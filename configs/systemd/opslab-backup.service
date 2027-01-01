@@ -1,0 +1,10 @@
+[Unit]
+Description=OpsLab MySQL backup (mysqldump opslab -> db02)
+After=network-online.target mysqld.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/opslab-backup-mysql.sh
+StandardOutput=journal
+StandardError=journal

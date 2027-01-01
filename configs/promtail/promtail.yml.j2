@@ -1,0 +1,65 @@
+# OpsLab Promtail 配置模板（由 Ansible 渲染 {{ inventory_hostname }} 后下发到各节点）
+# 采集：系统日志 /var/log/messages + Nginx 日志 + Tomcat catalina.out + MySQL 错误日志
+# 不存在的日志文件会被 Promtail 忽略（仅告警提示），所以一份配置可下发所有节点
+server:
+  http_listen_port: 9080
+  grpc_listen_port: 0
+
+positions:
+  filename: /var/lib/promtail/positions.yaml
+
+clients:
+  - url: http://192.168.100.41:3100/loki/api/v1/push
+
+scrape_configs:
+  - job_name: system
+    static_configs:
+      - targets:
+          - localhost
+        labels:
+          job: system
+          host: "{{ inventory_hostname }}"
+          __path__: /var/log/messages
+
+  - job_name: nginx
+    static_configs:
+      - targets:
+          - localhost
+        labels:
+          job: nginx
+          host: "{{ inventory_hostname }}"
+          log_type: access
+          __path__: /var/log/nginx/access.log
+      - targets:
+          - localhost
+        labels:
+          job: nginx
+          host: "{{ inventory_hostname }}"
+          log_type: error
+          __path__: /var/log/nginx/error.log
+
+  - job_name: tomcat
+    static_configs:
+      - targets:
+          - localhost
+        labels:
+          job: tomcat
+          host: "{{ inventory_hostname }}"
+          log_type: catalina
+          __path__: /opt/tomcat/logs/catalina.*.log
+      - targets:
+          - localhost
+        labels:
+          job: tomcat
+          host: "{{ inventory_hostname }}"
+          log_type: access
+          __path__: /opt/tomcat/logs/localhost_access_log.*.txt
+
+  - job_name: mysql
+    static_configs:
+      - targets:
+          - localhost
+        labels:
+          job: mysql
+          host: "{{ inventory_hostname }}"
+          __path__: /var/log/mysql/mysqld.log
