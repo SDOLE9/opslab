@@ -23,9 +23,10 @@
   mon01：Prometheus :9090 + Grafana :3000 + Alertmanager :9093
          ↑ 每 15s 抓取 7 台 node_exporter(:9100)，4 条告警规则
 
-  OpsLab Inspector（自研平台，Flask + SQLAlchemy + Flask-Login + paramiko）
+  OpsLab Inspector（自研平台，Flask + SQLAlchemy + Flask-Login + paramiko + APScheduler）
         资产台账 / 巡检任务 / SSH 采集（CPU、内存、磁盘、负载、端口、进程、HTTP）/ 巡检记录
-        数据存 db01 MySQL（主从共享）；v1.0 将加告警中心 + 钉钉通知 + 定时巡检
+        告警中心（生成 / 合并 / 自动恢复）/ 钉钉加签通知 / 定时巡检 / ECharts 仪表盘
+        数据存 db01 MySQL（主从共享）
 ```
 
 ## 项目进度
@@ -33,7 +34,7 @@
 - [x] Phase 0 环境规划与基线（2026-12-23）
 - [x] Phase 1 单机服务 + 平台 v0.1（2026-12-29）
 - [x] Phase 2 高可用 + 平台 v0.5（2027-01-01）
-- [ ] Phase 3 监控告警 + 平台 v1.0（进行中：P3-A 监控基础已完成，P3-B 告警/钉钉待做）
+- [ ] Phase 3 监控告警 + 平台 v1.0（进行中：P3-A 监控基础、P3-B 平台 v1.0 已完成，待 P3-C 故障演练与截图）
 - [ ] Phase 4 日志备份 + Ansible
 - [ ] Phase 5 安全加固 + CI/CD
 - [ ] Phase 6 故障演练 + 收尾展示

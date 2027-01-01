@@ -52,9 +52,44 @@ mon01 (192.168.100.41)
 
 ---
 
-## P3-B. 巡检平台 v1.0（告警中心 + 钉钉 + 定时巡检 + 仪表盘图表）
+## P3-B. 巡检平台 v1.0（告警中心 + 钉钉 + 定时巡检 + 仪表盘图表）（2027-01-01 完成）
 
-（待执行后补充：告警中心截图、钉钉告警/恢复截图、仪表盘图表截图、定时巡检验证）
+**代码改动**（`inspector/`）：
+
+| 文件 | 作用 |
+| --- | --- |
+| `alerting.py`（新增） | 告警生成 / 合并 / 自动恢复 / 手动恢复 + 调用钉钉通知 |
+| `notifier.py`（新增） | 钉钉自定义机器人加签（HMAC-SHA256 → Base64 → URL 编码）+ markdown 告警/恢复/测试卡片 |
+| `scheduler.py`（新增） | APScheduler 定时巡检（每个启用任务一个 cron job，任务增删改同步） |
+| `views/alerts.py`、`templates/alerts/list.html`（新增） | 告警中心页面（状态/级别/主机筛选、触发次数、手动恢复） |
+| `views/settings.py`、`templates/settings/index.html`（新增） | 钉钉配置（存 settings 表，Webhook 打码、密钥不回显）、测试发送、调度器状态 |
+| `views/dashboard.py`、`templates/dashboard.html`（重写） | 统计卡片 + ECharts 图表（7 天巡检结果、7 天告警趋势、主机状态分布）+ 未恢复告警列表 |
+| `models.py`、`app.py`（修改） | `alerts` 表新增 `hit_count`；`ensure_schema()` 启动时自动补列；注册告警/设置蓝图、时间转北京时间过滤器 |
+| `collector.py`、`views/tasks.py`（修改） | 采集结果接入告警处理；cron 表达式校验；任务变更后同步调度作业；执行提示带告警统计 |
+
+**钉钉配置**（密钥只写本地 `.env`，未入库）：
+- 测试群「OpsLab 告警测试」→ 自定义机器人「OpsLab 告警」→ 安全设置「加签」；
+- `inspector/.env` 写入 `DINGTALK_WEBHOOK`、`DINGTALK_SECRET`；
+- `python notifier.py --test` 返回 `OK: 发送成功`，钉钉群收到测试卡片。
+
+**后端真实链路验证**（MySQL + 真实 SSH + 真实钉钉发送）：
+
+| 步骤 | 操作 | 结果 |
+| --- | --- | --- |
+| 1 | 临时任务巡检 app01 端口 9998（不存在） | `NOT_LISTENING` → 告警 #3 `FIRING`，hit=1，notify=1（钉钉收到告警卡片） |
+| 2 | 再执行一次（仍异常） | 仍只有 1 条告警，hit=2，notify=1（**合并，不重复发通知**） |
+| 3 | app01 临时监听 9998 后再执行 | `LISTENING` → 告警 #3 自动 `RESOLVED`，记录 resolved_at，notify=2（钉钉收到恢复卡片） |
+| 4 | 执行 3 个真实业务任务 | Web 14 条 / 数据 12 条 / 入口 14 条，全部 0 异常；当前 `FIRING=0`，保留已恢复告警 #3 作为演示记录 |
+
+**定时调度验证**：
+- `start_scheduler()` 启动后作业数 1（`task-1`，下次执行 `2027-01-02 00:00:00+08:00`）；
+- 直接触发作业：生成 `run` 记录，`trigger_type=SCHEDULE`、`operator=scheduler`、`status=SUCCESS`。
+
+**待补页面验收截图**：
+- `p3-dashboard-overview.png`（仪表盘 ECharts 图表）
+- `p3-alert-center.png`（P3-C 故障演练时的未恢复告警）
+- `p3-dingtalk-alert.jpg`（钉钉告警 + 恢复消息）
+- `p3-alert-close-loop.gif`（故障 → 告警 → 恢复闭环）
 
 ## P3-C. 故障演练
 

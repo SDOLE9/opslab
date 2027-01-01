@@ -28,7 +28,7 @@
         </td>
         <td>{{ r.host_success }} / {{ r.host_fail }}</td>
         <td>{{ r.duration_ms }} ms</td>
-        <td class="text-secondary small">{{ r.started_at.strftime('%Y-%m-%d %H:%M:%S') if r.started_at else '-' }}</td>
+        <td class="text-secondary small">{{ r.started_at|dt }}</td>
         <td>{{ r.operator or '-' }}</td>
         <td><a href="{{ url_for('records.detail', run_id=r.id) }}" class="btn btn-sm btn-outline-primary">查看</a></td>
       </tr>

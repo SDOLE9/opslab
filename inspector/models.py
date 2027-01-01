@@ -127,7 +127,8 @@ class Alert(db.Model):
     first_at = db.Column(db.DateTime, default=datetime.utcnow)
     last_at = db.Column(db.DateTime, default=datetime.utcnow)
     resolved_at = db.Column(db.DateTime)
-    notify_count = db.Column(db.Integer, default=0)
+    hit_count = db.Column(db.Integer, default=1)      # 同一告警被合并（重复触发）的次数
+    notify_count = db.Column(db.Integer, default=0)   # 已发送钉钉通知的次数
 
     host = db.relationship("Host")
 

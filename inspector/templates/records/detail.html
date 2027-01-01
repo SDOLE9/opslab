@@ -17,7 +17,7 @@
         <div class="text-secondary small">
           触发：{{ '手动' if run.trigger_type == 'MANUAL' else run.trigger_type }} ·
           操作人：{{ run.operator or '-' }} ·
-          开始：{{ run.started_at.strftime('%Y-%m-%d %H:%M:%S') if run.started_at else '-' }} ·
+          开始：{{ run.started_at|dt }} ·
           耗时：{{ run.duration_ms }} ms ·
           主机：成功 {{ run.host_success }} / 失败 {{ run.host_fail }} ·
           结果：正常 {{ summary.passed }} / 异常 {{ summary.failed }}（共 {{ summary.total }} 条）

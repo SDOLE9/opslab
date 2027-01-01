@@ -32,7 +32,7 @@
           {% if t.enabled %}<span class="badge text-bg-success">启用</span>
           {% else %}<span class="badge text-bg-secondary">停用</span>{% endif %}
         </td>
-        <td class="text-secondary small">{{ t.last_run_at.strftime('%Y-%m-%d %H:%M:%S') if t.last_run_at else '从未执行' }}</td>
+        <td class="text-secondary small">{{ t.last_run_at|dt if t.last_run_at else '从未执行' }}</td>
         <td>
           <form method="post" action="{{ url_for('tasks.run', task_id=t.id) }}" class="d-inline">
             <button class="btn btn-sm btn-success">立即执行</button>

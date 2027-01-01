@@ -1,9 +1,11 @@
 """巡检任务（v0.5）：列表、新增、编辑、删除、立即执行。"""
-from flask import Blueprint, flash, redirect, render_template, request, url_for
+from apscheduler.triggers.cron import CronTrigger
+from flask import Blueprint, current_app, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 
 from collector import ITEM_TYPES, execute_task, validate_item_config
 from models import Host, InspectItem, InspectResult, InspectRun, InspectTask, InspectTaskHost, db
+from scheduler import sync_jobs
 
 tasks_bp = Blueprint("tasks", __name__, url_prefix="/tasks")
 
@@ -28,6 +30,10 @@ def _parse_form() -> tuple[dict, list, list[str]]:
         raise ValueError("任务名称不能为空")
     if not (1 <= timeout_seconds <= 300):
         raise ValueError("超时时间需在 1~300 秒之间")
+    try:
+        CronTrigger.from_crontab(cron_expr)
+    except Exception:
+        raise ValueError("定时表达式不合法，应为 5 段 cron 格式，例如 */30 * * * *（每 30 分钟）") from None
     if not host_ids:
         raise ValueError("至少选择一台主机")
 
@@ -107,6 +113,7 @@ def create():
         task.items = [InspectItem(sort=i, **item) for i, item in enumerate(form_items)]
         db.session.add(task)
         db.session.commit()
+        _safe_sync_jobs()
         flash(f"巡检任务「{task.name}」创建成功", "success")
         return redirect(url_for("tasks.index"))
     return _render_form(None)
@@ -131,6 +138,7 @@ def edit(task_id: int):
         db.session.flush()
         task.items = [InspectItem(sort=i, **item) for i, item in enumerate(form_items)]
         db.session.commit()
+        _safe_sync_jobs()
         flash(f"巡检任务「{task.name}」已更新", "success")
         return redirect(url_for("tasks.index"))
     return _render_form(task)
@@ -169,9 +177,13 @@ def run(task_id: int):
         return redirect(url_for("tasks.index"))
     run_obj = execute_task(task, trigger_type="MANUAL", operator=current_user.username)
     total = InspectResult.query.filter_by(run_id=run_obj.id).count()
+    alerts = getattr(run_obj, "alert_summary", None) or {}
+    alert_text = ""
+    if alerts.get("created") or alerts.get("resolved"):
+        alert_text = f"；告警新增 {alerts.get('created', 0)} / 合并 {alerts.get('merged', 0)} / 恢复 {alerts.get('resolved', 0)}"
     flash(
-        f"「{task.name}」执行完成：成功 {run_obj.host_success} 台 / 失败 {run_obj.host_fail} 台，共 {total} 条结果，耗时 {run_obj.duration_ms} ms",
-        "success" if run_obj.status == "SUCCESS" else "warning",
+        f"「{task.name}」执行完成：成功 {run_obj.host_success} 台 / 失败 {run_obj.host_fail} 台，共 {total} 条结果，耗时 {run_obj.duration_ms} ms{alert_text}",
+        "success" if run_obj.status == "SUCCESS" and not alerts.get("created") else "warning",
     )
     return redirect(url_for("records.detail", run_id=run_obj.id))
 
@@ -187,5 +199,14 @@ def delete(task_id: int):
     InspectTaskHost.query.filter_by(task_id=task.id).delete()
     db.session.delete(task)
     db.session.commit()
+    _safe_sync_jobs()
     flash(f"巡检任务「{name}」已删除（含历史记录）", "info")
     return redirect(url_for("tasks.index"))
+
+
+def _safe_sync_jobs() -> None:
+    """任务变更后同步定时调度作业；调度器未启动（如测试环境）或同步失败时不影响页面。"""
+    try:
+        sync_jobs(current_app._get_current_object())
+    except Exception:
+        current_app.logger.exception("同步定时任务失败")

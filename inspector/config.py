@@ -13,3 +13,4 @@ class Config:
         "DATABASE_URL", f"sqlite:///{(BASE_DIR / 'opslab.db').as_posix()}"
     )
     SQLALCHEMY_TRACK_MODIFICATIONS = False
+    SCHEDULER_ENABLED = os.getenv("SCHEDULER_ENABLED", "1").strip() != "0"

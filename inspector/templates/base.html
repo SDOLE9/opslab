@@ -23,8 +23,10 @@
     <a href="{{ url_for('hosts.index') }}" class="{{ 'active' if request.endpoint and request.endpoint.startswith('hosts.') }}">主机管理</a>
     <a href="{{ url_for('tasks.index') }}" class="{{ 'active' if request.endpoint and request.endpoint.startswith('tasks.') }}">巡检任务</a>
     <a href="{{ url_for('records.index') }}" class="{{ 'active' if request.endpoint and request.endpoint.startswith('records.') }}">巡检记录</a>
-    <a href="#" class="disabled" title="Phase 3 上线">告警中心</a>
-    <a href="#" class="disabled" title="Phase 3 上线">系统设置</a>
+    <a href="{{ url_for('alerts.index') }}" class="{{ 'active' if request.endpoint and request.endpoint.startswith('alerts.') }}">
+      告警中心{% if nav_firing_alerts %}<span class="badge text-bg-danger ms-1">{{ nav_firing_alerts }}</span>{% endif %}
+    </a>
+    <a href="{{ url_for('settings.index') }}" class="{{ 'active' if request.endpoint and request.endpoint.startswith('settings.') }}">系统设置</a>
   </aside>
   <div class="flex-grow-1" style="min-width: 0;">
     <header class="d-flex justify-content-between align-items-center bg-white border-bottom px-4 py-2">

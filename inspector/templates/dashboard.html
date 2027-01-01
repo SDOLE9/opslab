@@ -8,25 +8,84 @@
     <div class="card h-100"><div class="card-body">
       <div class="text-secondary small">主机总数</div>
       <div class="fs-2 fw-semibold">{{ stats.host_total }}</div>
+      <div class="small text-secondary">在线 {{ stats.host_online }} 台</div>
     </div></div>
   </div>
   <div class="col-6 col-lg-3">
     <div class="card h-100"><div class="card-body">
-      <div class="text-secondary small">在线主机</div>
-      <div class="fs-2 fw-semibold">{{ stats.host_online }}</div>
-    </div></div>
-  </div>
-  <div class="col-6 col-lg-3">
-    <div class="card h-100"><div class="card-body">
-      <div class="text-secondary small">今日巡检</div>
-      <div class="fs-2 fw-semibold">{{ stats.today_runs }}</div>
+      <div class="text-secondary small">巡检任务 / 今日执行</div>
+      <div class="fs-2 fw-semibold">{{ stats.tasks_total }} <span class="fs-5 text-secondary">/ {{ stats.today_runs }}</span></div>
+      <div class="small text-secondary">最近一次通过率 {{ stats.latest_pass_rate if stats.latest_pass_rate is not none else '-' }}{% if stats.latest_pass_rate is not none %}%{% endif %}</div>
     </div></div>
   </div>
   <div class="col-6 col-lg-3">
     <div class="card h-100"><div class="card-body">
       <div class="text-secondary small">活跃告警</div>
-      <div class="fs-2 fw-semibold text-danger">{{ stats.active_alerts }}</div>
+      <div class="fs-2 fw-semibold {{ 'text-danger' if stats.active_alerts else 'text-success' }}">{{ stats.active_alerts }}</div>
+      <div class="small text-secondary"><a href="{{ url_for('alerts.index') }}" class="text-decoration-none">查看告警中心 →</a></div>
     </div></div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="card h-100"><div class="card-body">
+      <div class="text-secondary small">主机在线率</div>
+      <div class="fs-2 fw-semibold">
+        {{ ((stats.host_online * 100 / stats.host_total) | round(1)) if stats.host_total else '-' }}{% if stats.host_total %}%{% endif %}
+      </div>
+      <div class="small text-secondary">共 {{ stats.host_total }} 台纳管主机</div>
+    </div></div>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-12 col-lg-6">
+    <div class="card h-100">
+      <div class="card-header bg-white fw-semibold">最近 7 天巡检结果（正常 / 异常）</div>
+      <div class="card-body"><div id="chart-inspect" style="height: 260px;"></div></div>
+    </div>
+  </div>
+  <div class="col-12 col-lg-6">
+    <div class="card h-100">
+      <div class="card-header bg-white fw-semibold">最近 7 天告警趋势（新增 / 恢复）</div>
+      <div class="card-body"><div id="chart-alert" style="height: 260px;"></div></div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-12 col-lg-4">
+    <div class="card h-100">
+      <div class="card-header bg-white fw-semibold">主机状态分布</div>
+      <div class="card-body"><div id="chart-host" style="height: 240px;"></div></div>
+    </div>
+  </div>
+  <div class="col-12 col-lg-8">
+    <div class="card h-100">
+      <div class="card-header bg-white d-flex justify-content-between align-items-center">
+        <span class="fw-semibold">当前未恢复告警</span>
+        <a href="{{ url_for('alerts.index') }}" class="small text-decoration-none">全部 →</a>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+          <thead class="table-light">
+            <tr><th>级别</th><th>主机</th><th>巡检项</th><th>当前值</th><th>触发次数</th><th>最近触发</th></tr>
+          </thead>
+          <tbody>
+            {% for a in recent_alerts %}
+            <tr>
+              <td>{% if a.level == 'CRIT' %}<span class="badge text-bg-danger">CRIT</span>{% else %}<span class="badge text-bg-warning">WARN</span>{% endif %}</td>
+              <td>{% if a.host_id in alert_hosts %}{{ alert_hosts[a.host_id].name }}{% else %}#{{ a.host_id }}{% endif %}</td>
+              <td>{{ a.item_type }} <span class="text-secondary small">{{ a.target or '' }}</span></td>
+              <td><code>{{ a.metric_value or '-' }}</code></td>
+              <td>{{ a.hit_count or 1 }}</td>
+              <td class="text-secondary small">{{ a.last_at|dt }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="6" class="text-center text-secondary py-4">当前没有未恢复告警 🎉</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -55,4 +114,58 @@
     </tbody>
   </table>
 </div>
+
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
+<script>
+  const charts = {{ charts|tojson }};
+  const colors = { blue: '#2563eb', green: '#16a34a', red: '#dc2626', amber: '#f59e0b', gray: '#94a3b8' };
+
+  if (window.echarts) {
+    // 1. 7 天巡检结果
+    const c1 = echarts.init(document.getElementById('chart-inspect'));
+    c1.setOption({
+      tooltip: { trigger: 'axis' },
+      legend: { data: ['正常', '异常'], top: 0 },
+      grid: { left: 40, right: 16, top: 36, bottom: 28 },
+      xAxis: { type: 'category', data: charts.days },
+      yAxis: { type: 'value', minInterval: 1 },
+      series: [
+        { name: '正常', type: 'bar', stack: 'total', data: charts.inspect_pass, itemStyle: { color: colors.green }, barMaxWidth: 28 },
+        { name: '异常', type: 'bar', stack: 'total', data: charts.inspect_fail, itemStyle: { color: colors.red }, barMaxWidth: 28 }
+      ]
+    });
+
+    // 2. 7 天告警趋势
+    const c2 = echarts.init(document.getElementById('chart-alert'));
+    c2.setOption({
+      tooltip: { trigger: 'axis' },
+      legend: { data: ['新增告警', '恢复告警'], top: 0 },
+      grid: { left: 40, right: 16, top: 36, bottom: 28 },
+      xAxis: { type: 'category', data: charts.days },
+      yAxis: { type: 'value', minInterval: 1 },
+      series: [
+        { name: '新增告警', type: 'line', smooth: true, data: charts.alert_new, itemStyle: { color: colors.red }, lineStyle: { width: 2 } },
+        { name: '恢复告警', type: 'line', smooth: true, data: charts.alert_resolved, itemStyle: { color: colors.green }, lineStyle: { width: 2 } }
+      ]
+    });
+
+    // 3. 主机状态分布
+    const c3 = echarts.init(document.getElementById('chart-host'));
+    c3.setOption({
+      tooltip: { trigger: 'item' },
+      legend: { bottom: 0 },
+      series: [{
+        type: 'pie', radius: ['45%', '68%'], center: ['50%', '45%'],
+        label: { formatter: '{b} {c}' },
+        data: [
+          { name: '在线', value: charts.host_status.online, itemStyle: { color: colors.green } },
+          { name: '离线', value: charts.host_status.offline, itemStyle: { color: colors.red } },
+          { name: '未知', value: charts.host_status.unknown, itemStyle: { color: colors.gray } }
+        ]
+      }]
+    });
+
+    window.addEventListener('resize', () => { c1.resize(); c2.resize(); c3.resize(); });
+  }
+</script>
 {% endblock %}

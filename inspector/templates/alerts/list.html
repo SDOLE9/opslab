@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+{% block title %}告警中心{% endblock %}
+{% block page_title %}告警中心{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-3">
+  <div class="col-4">
+    <div class="card"><div class="card-body py-3">
+      <div class="text-secondary small">未恢复告警</div>
+      <div class="fs-3 fw-semibold {{ 'text-danger' if counts.firing else 'text-success' }}">{{ counts.firing }}</div>
+    </div></div>
+  </div>
+  <div class="col-4">
+    <div class="card"><div class="card-body py-3">
+      <div class="text-secondary small">已恢复告警</div>
+      <div class="fs-3 fw-semibold text-success">{{ counts.resolved }}</div>
+    </div></div>
+  </div>
+  <div class="col-4">
+    <div class="card"><div class="card-body py-3">
+      <div class="text-secondary small">告警总数</div>
+      <div class="fs-3 fw-semibold">{{ counts.total }}</div>
+    </div></div>
+  </div>
+</div>
+
+<div class="card mb-3">
+  <div class="card-body py-3">
+    <form method="get" class="row g-2 align-items-end">
+      <div class="col-auto">
+        <label class="form-label small text-secondary mb-1">状态</label>
+        <select name="status" class="form-select form-select-sm">
+          <option value="FIRING" {{ 'selected' if status == 'FIRING' }}>未恢复</option>
+          <option value="RESOLVED" {{ 'selected' if status == 'RESOLVED' }}>已恢复</option>
+          <option value="ALL" {{ 'selected' if status not in ('FIRING', 'RESOLVED') }}>全部</option>
+        </select>
+      </div>
+      <div class="col-auto">
+        <label class="form-label small text-secondary mb-1">级别</label>
+        <select name="level" class="form-select form-select-sm">
+          <option value="">全部级别</option>
+          <option value="CRIT" {{ 'selected' if level == 'CRIT' }}>CRIT（严重）</option>
+          <option value="WARN" {{ 'selected' if level == 'WARN' }}>WARN（警告）</option>
+        </select>
+      </div>
+      <div class="col-auto">
+        <label class="form-label small text-secondary mb-1">主机</label>
+        <select name="host_id" class="form-select form-select-sm">
+          <option value="">全部主机</option>
+          {% for h in hosts %}
+          <option value="{{ h.id }}" {{ 'selected' if host_id == h.id }}>{{ h.name }}（{{ h.ip }}）</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-auto">
+        <button class="btn btn-sm btn-primary">筛选</button>
+        <a href="{{ url_for('alerts.index') }}" class="btn btn-sm btn-outline-secondary">重置</a>
+      </div>
+      <div class="col text-end small text-secondary">
+        规则：同一「主机 + 巡检项 + 目标」未恢复时自动合并（不重复告警），恢复正常后自动关闭并发送钉钉恢复通知。
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="card">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>级别</th><th>状态</th><th>主机</th><th>巡检项</th><th>目标</th>
+          <th>当前值</th><th>阈值</th><th>说明</th><th>触发次数</th>
+          <th>首次触发</th><th>最近触发</th><th>恢复时间</th><th style="width: 90px;">操作</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for a in alerts %}
+        <tr>
+          <td>
+            {% if a.level == 'CRIT' %}<span class="badge text-bg-danger">CRIT</span>
+            {% else %}<span class="badge text-bg-warning">WARN</span>{% endif %}
+          </td>
+          <td>
+            {% if a.status == 'FIRING' %}<span class="badge text-bg-danger">未恢复</span>
+            {% else %}<span class="badge text-bg-success">已恢复</span>{% endif %}
+          </td>
+          <td>
+            {% if a.host_id in host_map %}
+              <span class="fw-semibold">{{ host_map[a.host_id].name }}</span>
+              <span class="text-secondary small">{{ host_map[a.host_id].ip }}</span>
+            {% else %}主机 #{{ a.host_id }}{% endif %}
+          </td>
+          <td>{{ item_labels.get(a.item_type, a.item_type) }}<div class="text-secondary small">{{ a.item_type }}</div></td>
+          <td class="small text-break">{{ a.target or '-' }}</td>
+          <td><code>{{ a.metric_value or '-' }}</code></td>
+          <td class="small">{{ a.threshold or '-' }}</td>
+          <td class="small" style="max-width: 220px;">{{ a.message or '-' }}</td>
+          <td>{{ a.hit_count or 1 }}</td>
+          <td class="text-secondary small">{{ a.first_at|dt }}</td>
+          <td class="text-secondary small">{{ a.last_at|dt }}</td>
+          <td class="text-secondary small">{{ a.resolved_at|dt if a.resolved_at else '-' }}</td>
+          <td>
+            {% if a.status == 'FIRING' %}
+            <form method="post" action="{{ url_for('alerts.resolve', alert_id=a.id, status=status) }}" class="m-0"
+                  onsubmit="return confirm('确定把这条告警手动标记为已恢复？');">
+              <button class="btn btn-sm btn-outline-success">手动恢复</button>
+            </form>
+            {% else %}<span class="text-secondary small">-</span>{% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="13" class="text-center text-secondary py-5">
+          {% if status == 'FIRING' %}当前没有未恢复的告警，系统运行正常 🎉{% else %}没有符合条件的告警记录{% endif %}
+        </td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

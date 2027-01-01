@@ -23,6 +23,7 @@ from datetime import datetime
 
 import paramiko
 
+from alerting import process_host_results
 from models import Host, InspectResult, InspectRun, db
 
 ITEM_TYPES = [
@@ -231,9 +232,11 @@ def execute_task(task, trigger_type: str = "MANUAL", operator: str = "admin"):
 
     success_hosts = 0
     fail_hosts = 0
+    alert_total = {"created": 0, "merged": 0, "resolved": 0, "notified": 0}
 
     for host in hosts:
         client = None
+        host_results = []
         try:
             client = _connect(host, timeout)
             success_hosts += 1
@@ -244,12 +247,16 @@ def execute_task(task, trigger_type: str = "MANUAL", operator: str = "admin"):
             host.last_check_at = datetime.utcnow()
             message = f"SSH 连接失败：{type(exc).__name__}: {exc}"[:250]
             for item in items:
-                db.session.add(InspectResult(
+                result = InspectResult(
                     run_id=run.id, task_id=task.id, host_id=host.id, item_id=item.id,
                     item_type=item.item_type, target=item.target, metric_value="",
                     threshold=item.threshold, operator=item.operator, level=item.level,
                     passed=False, message=message, raw_output="",
-                ))
+                )
+                db.session.add(result)
+                host_results.append(result)
+            db.session.flush()
+            _merge_alert_summary(alert_total, process_host_results(host, host_results))
             continue
 
         host.last_check_at = datetime.utcnow()
@@ -264,13 +271,17 @@ def execute_task(task, trigger_type: str = "MANUAL", operator: str = "admin"):
                 )
             except Exception as exc:  # 单项失败不影响同主机其他项
                 metric_value, passed, message = "ERROR", False, f"采集失败：{type(exc).__name__}: {exc}"[:250]
-            db.session.add(InspectResult(
+            result = InspectResult(
                 run_id=run.id, task_id=task.id, host_id=host.id, item_id=item.id,
                 item_type=item.item_type, target=item.target,
                 metric_value=str(metric_value)[:120], threshold=item.threshold,
                 operator=item.operator, level=item.level, passed=passed,
                 message=message[:250], raw_output=raw[:2000],
-            ))
+            )
+            db.session.add(result)
+            host_results.append(result)
+        db.session.flush()
+        _merge_alert_summary(alert_total, process_host_results(host, host_results))
         try:
             client.close()
         except Exception:
@@ -290,4 +301,10 @@ def execute_task(task, trigger_type: str = "MANUAL", operator: str = "admin"):
     run.duration_ms = int((finished - started).total_seconds() * 1000)
     task.last_run_at = finished
     db.session.commit()
+    run.alert_summary = alert_total  # 非持久化属性，供页面 flash 提示用
     return run
+
+
+def _merge_alert_summary(total: dict, part: dict) -> None:
+    for key in total:
+        total[key] += part.get(key, 0)

@@ -1,8 +1,11 @@
+from datetime import timedelta
+
 from flask import Flask
-from flask_login import LoginManager
+from flask_login import LoginManager, current_user
+from sqlalchemy import inspect, text
 
 from config import Config
-from models import User, db
+from models import Alert, User, db
 
 login_manager = LoginManager()
 
@@ -21,9 +24,11 @@ def create_app() -> Flask:
         return db.session.get(User, int(user_id))
 
     from auth import auth_bp
+    from views.alerts import alerts_bp
     from views.dashboard import dashboard_bp
     from views.hosts import hosts_bp
     from views.records import records_bp
+    from views.settings import settings_bp
     from views.tasks import tasks_bp
 
     app.register_blueprint(auth_bp)
@@ -31,12 +36,42 @@ def create_app() -> Flask:
     app.register_blueprint(hosts_bp)
     app.register_blueprint(tasks_bp)
     app.register_blueprint(records_bp)
+    app.register_blueprint(alerts_bp)
+    app.register_blueprint(settings_bp)
+
+    @app.template_filter("dt")
+    def format_dt(value, fmt: str = "%Y-%m-%d %H:%M:%S"):
+        """数据库里存的是 UTC 时间，页面展示统一转成北京时间（UTC+8）。"""
+        if not value:
+            return "-"
+        return (value + timedelta(hours=8)).strftime(fmt)
+
+    @app.context_processor
+    def inject_nav():
+        count = 0
+        try:
+            if current_user.is_authenticated:
+                count = Alert.query.filter_by(status="FIRING").count()
+        except Exception:
+            pass
+        return {"nav_firing_alerts": count}
 
     with app.app_context():
         db.create_all()
+        ensure_schema()
         ensure_admin()
 
     return app
+
+
+def ensure_schema() -> None:
+    """轻量迁移：v0.5 建的 alerts 表没有 hit_count 列，这里自动补上（MySQL/SQLite 通用）。"""
+    inspector = inspect(db.engine)
+    if "alerts" in inspector.get_table_names():
+        cols = {c["name"] for c in inspector.get_columns("alerts")}
+        if "hit_count" not in cols:
+            db.session.execute(text("ALTER TABLE alerts ADD COLUMN hit_count INTEGER DEFAULT 1"))
+            db.session.commit()
 
 
 def ensure_admin() -> None:
@@ -51,4 +86,12 @@ def ensure_admin() -> None:
 app = create_app()
 
 if __name__ == "__main__":
-    app.run(host="127.0.0.1", port=5000, debug=True)
+    import os
+
+    from scheduler import start_scheduler
+
+    debug = True
+    # Flask debug 模式会启动两个进程（reloader 父进程 + 真正干活的子进程），只允许子进程启动调度器，避免任务重复执行
+    if Config.SCHEDULER_ENABLED and ((not debug) or os.environ.get("WERKZEUG_RUN_MAIN") == "true"):
+        start_scheduler(app)
+    app.run(host="127.0.0.1", port=5000, debug=debug)
