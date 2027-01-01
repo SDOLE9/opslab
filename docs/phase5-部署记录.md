@@ -43,7 +43,17 @@ SSH 公钥分发变量展开 bug（改文件传输 + heredoc）。
 Fontconfig 崩溃（装 fontconfig/dejavu）；safe.directory；crumb 需配 session cookie；
 新文件忘提交导致构建失败；scp 本机源/目标同名冲突。
 
-**待补截图**：`docs/images/p5-jenkins-build-success.png`（构建 #4 控制台输出）、`docs/images/p5-jenkins-rollback.png`（构建 #5 回滚日志）、`docs/images/p5-platform-vip.png`（浏览器访问 8081 登录后的平台页面）。
+**归档截图**：
+
+| 截图 | 内容 |
+| --- | --- |
+| `p5-jenkins-dashboard.png` | 作业总览：Last Success #4 / Last Failure #5（回滚演练）同框 |
+| `p5-jenkins-build-success.png` | 构建 #4 Console Output：clone 7fdc871 → 语法检查 → 分发两台 → 切 releases/4 → 两台 200 → Finished: SUCCESS |
+| `p5-platform-vip.png` | 走 VIP 8081 的平台仪表盘：6 台在线 100%、今日定时巡检 14 次（生产调度器运行证据）、活跃告警 0 |
+
+**待补**：`p5-jenkins-rollback.png`（构建 #5 Console Output 的回滚段，可选，不阻塞进 Phase 6）。
+
+**快照**：`v0.6-p5-cicd`（7 台在线）——已拍 ✅（2027-01-02 01:55）。
 
 ## 结论
 

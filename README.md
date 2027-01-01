@@ -81,6 +81,8 @@
 ![VIP 漂移到 lb02 仍返回 200](docs/images/p2-vip-failover.png)
 ![Grafana 查 Loki 日志](docs/images/p4-grafana-loki-logs.png)
 ![Ansible PLAY RECAP 全绿](docs/images/p4-ansible-playbook.png)
+![平台仪表盘（VIP 8081 生产部署）](docs/images/p5-platform-vip.png)
+![Jenkins 构建 #4 发布成功](docs/images/p5-jenkins-build-success.png)
 
 ## 目录结构
 
