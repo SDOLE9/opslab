@@ -33,7 +33,9 @@
 3. **Promtail 读不到日志**（`open /var/log/messages: permission denied`）→ 日志文件 600 root / 目录 750，用 systemd drop-in 改为 root 运行。
 4. **Grafana 查 Loki 502**：`dial tcp 127.0.0.1:3100: connect: permission denied` → SELinux 的 `grafana_t` 只允许连 `http_port_t` 类型端口；执行 `sudo semanage port -a -t http_port_t -p tcp 3100` 并重启 Loki 后恢复。
 
-**待补截图**：`docs/images/p4-grafana-loki-logs.png`
+![Grafana Explore 查询 Loki 日志](images/p4-grafana-loki-logs.png)
+
+**踩坑补充**：在 Grafana 10.2 Explore 里用 URL 带入查询时，界面默认是 Builder 模式，会把 `{job="nginx"}` 误解析成 `filename=/var/log/nginx/access.log` + `Line contains "{job=\"nginx\"}"`，导致查不到日志；切换到右上角 **Code** 模式后直接输入 `{job="nginx"}` 即正常（Loki 返回 lb01/lb02 两个流）。
 
 ---
 
@@ -87,10 +89,10 @@
 - `ansible.posix.seboolean` 依赖目标机 Python 库：Rocky 9 minimal 需安装 `python3-libselinux` 和 `python3-libsemanage`（已加入 nginx 角色任务，后续新节点自动安装）；
 - 模板下发后用 `restorecon` 修正 SELinux 上下文，避免出现 Phase 1 那种 `user_tmp_t` 导致 Nginx 读不到配置的问题。
 
-**待补截图**：`docs/images/p4-ansible-playbook.png`
+![Ansible check.yml PLAY RECAP 全绿](images/p4-ansible-playbook.png)
 
 ---
 
 ## Phase 4 结论
 
-日志集中（Loki + Promtail + Grafana）、MySQL 自动备份与恢复演练、Ansible 配置管理与健康检查全部完成并验证；待用户补两张展示截图、拍 `v0.5-p4-ops` 快照后进入 Phase 5（安全加固 + Jenkins CI/CD）。
+日志集中（Loki + Promtail + Grafana）、MySQL 自动备份与恢复演练、Ansible 配置管理与健康检查全部完成并验证，两张展示截图已归档；待拍 `v0.5-p4-ops` 快照后进入 Phase 5（安全加固 + Jenkins CI/CD）。

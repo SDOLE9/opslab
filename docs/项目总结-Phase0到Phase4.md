@@ -110,8 +110,8 @@ Windows 浏览器 → http://127.0.0.1:5000（Flask + APScheduler；上线后是
 | `p3-alert-center.png` / `p3-alert-resolved.png` | 告警中心 2 条未恢复 / 恢复后 3 条已恢复 |
 | `p3-dingtalk-alert.png` / `p3-dingtalk-recovery.png` | 钉钉 2 条告警卡片 / 2 条恢复卡片 |
 | `p3-settings.png` | 系统设置（钉钉已配置 + 调度器运行中） |
-| `p4-grafana-loki-logs.png`（待补） | Grafana Explore 查 Loki 日志 |
-| `p4-ansible-playbook.png`（待补） | Ansible PLAY RECAP 全绿 |
+| `p4-grafana-loki-logs.png` | Grafana Explore（Code 模式）查 Loki：`{job="nginx"}` 看到 lb01/lb02 日志 |
+| `p4-ansible-playbook.png` | `ansible-playbook check.yml` 输出，PLAY RECAP 7 台全 `ok=2 changed=0 failed=0` |
 
 ---
 
@@ -454,10 +454,10 @@ DINGTALK_ENABLED=1
 - ✅ **Phase 3-C**：故障闭环演练（停 app02 Tomcat → 2 条未恢复告警 + 钉钉 2 条告警 → 恢复 → 61 秒后自动已恢复 + 钉钉 2 条恢复），截图归档
 - ✅ **Phase 4**：Loki 2.9.17 + 7 台 Promtail 日志集中（Grafana Loki 数据源，SELinux 3100 端口类型）；db01 MySQL 自动备份（systemd timer 每天 02:00 + scp db02 + 7 天保留 + 恢复演练通过）；Ansible 7 台免密 + `roles/common`、`roles/nginx`、`deploy.yml`、`check.yml`，幂等 `changed=0 failed=0`
 - ✅ GitHub 仓库已建并持续推送（Private）：`https://github.com/SDOLE9/opslab`，提交历史真实记录每天进度
-- ✅ 展示截图：Phase 1~3C 约 26 张已归档 `docs/images/`；Phase 4 待补 2 张（Loki 日志查询、Ansible 运行）
+- ✅ 展示截图：Phase 1~4 共 28 张已归档 `docs/images/`（含 Loki 日志查询、Ansible PLAY RECAP）
 
 ### 后续待做（按顺序）
-1. **Phase 4 收尾**：补截图 `p4-grafana-loki-logs.png`（Grafana Explore 查 Loki）、`p4-ansible-playbook.png`（Ansible PLAY RECAP 全绿）；7 台拍快照 `v0.5-p4-ops`
+1. **Phase 4 收尾**：7 台拍快照 `v0.5-p4-ops`（两张展示截图已归档）
 2. **Phase 5 安全 + CI/CD**
    - 平台部署到 app01/app02：Gunicorn + systemd 托管 + Nginx 反代（VIP 后面挂平台），`inspector` 代码放 app 节点，`.env` 指向 db01 MySQL；APScheduler 用 `fcntl.flock` 文件锁防双节点重复巡检
    - 安全基线：SSH 加固复核、firewalld rich rule 复核、`sshd -T`、审计/日志、强密码策略等

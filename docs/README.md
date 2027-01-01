@@ -54,7 +54,7 @@
 | Phase 3-A 监控基础（Prometheus/Grafana/Alertmanager/node_exporter） | ✅ |
 | Phase 3-B 平台 v1.0（告警中心/钉钉/定时巡检/图表） | ✅ |
 | Phase 3-C 故障演练（停 Tomcat → 告警 → 恢复闭环） | ✅ |
-| Phase 4 日志集中 + 备份 + Ansible | ✅（功能完成，待补 2 张展示截图） |
+| Phase 4 日志集中 + 备份 + Ansible | ✅ |
 | Phase 5 安全 + CI/CD | ⏳ 下一步 |
 | Phase 6 故障演练合集 + README/简历/发布 | ⏳ |
 
