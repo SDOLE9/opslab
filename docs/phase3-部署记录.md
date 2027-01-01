@@ -88,9 +88,36 @@ mon01 (192.168.100.41)
 **待补页面验收截图**：
 - `p3-dashboard-overview.png`（仪表盘 ECharts 图表）
 - `p3-alert-center.png`（P3-C 故障演练时的未恢复告警）
-- `p3-dingtalk-alert.jpg`（钉钉告警 + 恢复消息）
-- `p3-alert-close-loop.gif`（故障 → 告警 → 恢复闭环）
+- `p3-dingtalk-alert.png`（钉钉告警 + 恢复消息）
+- `p3-alert-close-loop.gif`（故障 → 告警 → 恢复闭环，可选）
 
-## P3-C. 故障演练
+## P3-C. 故障演练（2027-01-02 00:05~00:06 完成）
 
-（待执行后补充）
+**演练步骤与结果**（停 app02 Tomcat → 告警 → 恢复 → 自动消警）：
+
+| 时间（北京时间） | 操作 | 结果 |
+| --- | --- | --- |
+| 00:05:30 | `ssh ops@192.168.100.22 "sudo systemctl stop tomcat"` 后对「Web 节点巡检」点「立即执行」 | run #16 执行成功；app02 出现 2 条异常：`PORT 8080`（WARN，NOT_LISTENING）、`PROCESS java`（CRIT，NOT_RUNNING） |
+| 00:05:32 | 平台告警中心 / 钉钉 | 生成告警 #4（PORT 8080 WARN）与 #5（PROCESS java CRIT），状态 FIRING，各发 1 条钉钉告警卡片 |
+| 00:06:32 | `ssh ops@192.168.100.22 "sudo systemctl start tomcat"` 后再次「立即执行」 | run #17 全部正常（2 台主机成功、0 异常） |
+| 00:06:33 | 平台告警中心 / 钉钉 | 告警 #4、#5 自动变为 RESOLVED，各发 1 条钉钉恢复卡片；`notify_count=2`（告警 + 恢复） |
+
+**数据库证据**（`opslab.alerts`）：
+
+| id | host | item_type | target | level | status | hit_count | notify_count | first_at (UTC) | resolved_at (UTC) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 4 | app02 | PORT | 8080 | WARN | RESOLVED | 1 | 2 | 2027-01-01 16:05:32 | 2027-01-01 16:06:33 |
+| 5 | app02 | PROCESS | java | CRIT | RESOLVED | 1 | 2 | 2027-01-01 16:05:32 | 2027-01-01 16:06:33 |
+
+**演练截图**：
+
+![告警中心：2 条未恢复告警](images/p3-alert-center.png)
+![钉钉：2 条告警通知](images/p3-dingtalk-alert.png)
+![钉钉：2 条恢复通知](images/p3-dingtalk-recovery.png)
+![告警中心：恢复后全部已恢复](images/p3-alert-resolved.png)
+![仪表盘 ECharts 图表](images/p3-dashboard-overview.png)
+![系统设置：钉钉配置与定时巡检调度](images/p3-settings.png)
+
+**顺带修复**：系统设置页「下次执行时间」重复加 8 小时（APScheduler `next_run_time` 已带时区，模板 `|dt` 又加了 8h）→ `scheduler_status()` 转 UTC 无时区后再交给 `|dt`，验证显示 `2027-01-02 00:30:00`。
+
+**Phase 3 结论**：Prometheus/Grafana/Alertmanager 监控基础 + 平台 v1.0（告警合并/恢复、钉钉加签、定时巡检、ECharts 仪表盘、系统设置）+ 故障闭环演练全部完成；待拍 `v0.4-p3-monitor` 快照后进入 Phase 4（日志备份 + Ansible）。

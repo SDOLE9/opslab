@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import logging
+from datetime import timezone
 
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.cron import CronTrigger
@@ -91,6 +92,11 @@ def scheduler_status() -> dict:
         return {"running": False, "jobs": []}
     jobs = []
     for job in _scheduler.get_jobs():
-        jobs.append({"id": job.id, "next_run": getattr(job, "next_run_time", None)})
+        next_run = getattr(job, "next_run_time", None)
+        # next_run_time 是带时区的本地时间（如 00:30+08:00）；统一转成 UTC 无时区，
+        # 模板里的 |dt 过滤器会再加 8 小时显示成北京时间，避免重复加 8 小时
+        if next_run is not None and next_run.tzinfo is not None:
+            next_run = next_run.astimezone(timezone.utc).replace(tzinfo=None)
+        jobs.append({"id": job.id, "next_run": next_run})
     jobs.sort(key=lambda j: j["id"])
     return {"running": _scheduler.running, "jobs": jobs}
