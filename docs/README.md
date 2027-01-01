@@ -2,11 +2,12 @@
 
 > 文档不少，按下面分类看就不乱了。**忘了前面做过什么 → 直接看 [项目总结-Phase0到Phase5.md](./项目总结-Phase0到Phase5.md)。**
 
-## 1. 先看这份（复习 / 面试速记）
+## 1. 先看这两份（速查 / 复习面试）
 
 | 文档 | 内容 | 什么时候看 |
 | --- | --- | --- |
-| [项目总结-Phase0到Phase5.md](./项目总结-Phase0到Phase5.md) | 一页看懂项目、四条完整链路、时间线、命令速查表、代码文件说明、29 个踩坑合集、已完成/待办、面试速记 | 忘了细节、面试前复习 |
+| [07-环境与账号速查表.md](./07-环境与账号速查表.md) | 节点/端口/账号/路径全表、Web 入口、发布与回滚 SOP、常见故障速查、快照版本、SELinux 调整汇总 | 日常操作、排障、面试前过一遍 |
+| [项目总结-Phase0到Phase5.md](./项目总结-Phase0到Phase5.md) | 一页看懂项目、五条完整链路、时间线、命令速查表、代码文件说明、37 个踩坑合集、已完成/待办、面试速记 | 忘了细节、面试前复习 |
 
 ## 2. 主线手册（按阶段一步步做的教程）
 
@@ -44,7 +45,7 @@
 | 内容 | 位置 |
 | --- | --- |
 | 截图/动图打卡清单（按 Phase 列出该拍什么、已拍打勾） | [截图清单.md](./截图清单.md) |
-| 所有展示截图（`p1-*`、`p2-*`、`p3-*`） | [images/](./images/) |
+| 所有展示截图（`p1-*`、`p2-*`、`p3-*`、`p4-*`、`p5-*`） | [images/](./images/) |
 
 ## 当前进度
 
@@ -63,6 +64,7 @@
 ## 维护约定（自己也要遵守）
 
 - 每完成一个步骤：先更新对应 `phaseX-部署记录.md`，再在 `截图清单.md` 打勾，截图放 `images/`（英文小写+横线命名）。
-- 改过的配置文件（`/etc/nginx/conf.d/opslab.conf`、`keepalived.conf`、`prometheus.yml` 等）记得 `scp` 拉回仓库 `configs/`。
-- **密码、Webhook、Token、私钥绝不写进仓库**；`inspector/.env` 是本地文件，已被 `.gitignore` 忽略。
-- 提交节奏：`git status` → `git add .` → `git commit -m "说明"` → `git push`。
+- 改过的配置文件（`/etc/nginx/conf.d/*.conf`、`keepalived.conf`、`prometheus.yml`、Jenkins groovy 等）记得 `scp` 拉回仓库 `configs/`；服务器上的代码/脚本变化要同步回 `scripts/`、`inspector/`。
+- **文档与实际同步**：每完成一个 Phase，更新 `README.md`（根 + docs）、`07-环境与账号速查表.md`、`项目总结-Phase0到Phase5.md`，让状态、端口、账号、路径与线上真实一致。
+- **密码、Webhook、Token、私钥绝不写进仓库**；`inspector/.env` 是本地文件，已被 `.gitignore` 忽略（07 速查表是唯一例外：实验环境密码集中记录，转 Public 前整体脱敏）。
+- 提交节奏：`git status` → `git add .` → `git commit -m "说明"` → `git push origin main`（GitHub）+ `git push ci main`（app02 镜像，Jenkins 构建源）。

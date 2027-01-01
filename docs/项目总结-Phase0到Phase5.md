@@ -45,7 +45,7 @@
 - 所有机器：Rocky Linux 9、时区 Asia/Shanghai、chrony 时间同步、SELinux Enforcing、firewalld 开启、ops 用户（wheel + sudo 免密 + SSH 密钥登录，root 禁止 SSH 登录）。
 - 实验环境统一密码/密钥不写进本总结；MySQL/平台连接信息在 `inspector/.env`（本地文件，已 gitignore）。
 
-### 四条核心链路（背下来就能讲项目）
+### 五条核心链路（背下来就能讲项目）
 
 ```text
 ① 用户访问业务链路（高可用）
@@ -55,9 +55,10 @@
    故障：停 app01 → Nginx 自动把请求转给 app02（仍 200）；两台都停才 502；
          停 lb01 的 Keepalived → VIP 漂到 lb02，访问不中断；lb01 恢复 → VIP 自动回切。
 
-② 自研巡检平台链路（v1.0，Windows 本地运行）
-Windows 浏览器 → http://127.0.0.1:5000（Flask + APScheduler；上线后是 app01/app02 的 Gunicorn）
-   → 登录 admin → 巡检任务「立即执行」（或定时任务按 cron 自动触发）
+② 自研巡检平台链路（v1.0，Gunicorn 双节点生产部署）
+浏览器 → http://192.168.100.100:8081（VIP → lb01/lb02 Nginx :8081 轮询）
+   → app01:5000 / app02:5000 的 Gunicorn（systemd 托管，2 worker；本地开发才用 python app.py 跑 127.0.0.1:5000）
+   → 登录 admin → 巡检任务「立即执行」（或定时任务按 cron 自动触发，flock 文件锁 + 主备开关保证全集群只有一个调度器）
    → collector.py 用 paramiko + 私钥 ~/.ssh/id_ed25519 SSH 到目标主机（ops 用户）
    → 在目标机执行只读命令：top / free / df / ss / pgrep / curl
    → 解析判定（正常/异常）→ 写入 inspect_runs + inspect_results（db01 的 MySQL）
@@ -74,6 +75,15 @@ Windows 浏览器 → http://127.0.0.1:5000（Flask + APScheduler；上线后是
 7 台节点 Promtail(:9080，root 运行) 采集 /var/log/messages、Nginx、Tomcat、MySQL 日志
    → HTTP push 到 mon01 的 Loki(:3100，数据存 /var/lib/loki)
    → Grafana Explore 选 Loki 数据源，用 LogQL 查：{job="nginx"} / {job="tomcat",host="app01"} 等。
+
+⑤ CI/CD 发布链路（P5-C）
+开发机 git push ci main → app02 本地 Git 镜像 /srv/git/opslab.git
+   → Jenkins(app02:8082) 作业 opslab-deploy 自动构建：
+     clone → venv Python 3.9 ast.parse 语法检查 → deploy-inspector.sh 打包（排除 .env）
+     → scp 分发 app01/app02 解压到 /opt/opslab/releases/<构建号>/inspector
+     → 切 current 软链 → systemctl restart opslab-inspector
+     → 两台 GET /login 必须 200；任一失败自动切回上一版本（回滚），构建标 FAILURE
+   实测：构建 #4 正常发布 SUCCESS；构建 #5 坏版本自动回滚 releases/4 演练通过。
 ```
 
 ---
