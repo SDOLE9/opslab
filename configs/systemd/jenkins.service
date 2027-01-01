@@ -1,0 +1,17 @@
+[Unit]
+Description=Jenkins CI Server (war mode, port 8082)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=jenkins
+Group=jenkins
+Environment="JENKINS_HOME=/opt/jenkins"
+ExecStart=/usr/lib/jvm/jre-21/bin/java -Djava.awt.headless=true -Djenkins.install.runSetupWizard=false -jar /opt/jenkins/jenkins.war --httpPort=8082
+Restart=on-failure
+RestartSec=5
+LimitNOFILE=8192
+
+[Install]
+WantedBy=multi-user.target

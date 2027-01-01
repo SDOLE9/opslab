@@ -1,3 +1,4 @@
+import os
 from datetime import timedelta
 
 from flask import Flask
@@ -85,9 +86,14 @@ def ensure_admin() -> None:
 
 app = create_app()
 
-if __name__ == "__main__":
-    import os
+# Gunicorn / systemd 部署：环境变量 OPSLAB_START_SCHEDULER=1 时启动调度器。
+# 多 worker / 多节点场景由 scheduler._acquire_lock() 的文件锁保证只有一个进程真正运行调度器。
+if os.environ.get("OPSLAB_START_SCHEDULER") == "1" and Config.SCHEDULER_ENABLED:
+    from scheduler import start_scheduler
 
+    start_scheduler(app)
+
+if __name__ == "__main__":
     from scheduler import start_scheduler
 
     debug = True

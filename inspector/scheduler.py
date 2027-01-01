@@ -9,6 +9,8 @@
 from __future__ import annotations
 
 import logging
+import os
+import socket
 from datetime import timezone
 
 from apscheduler.schedulers.background import BackgroundScheduler
@@ -17,6 +19,30 @@ from apscheduler.triggers.cron import CronTrigger
 log = logging.getLogger(__name__)
 
 _scheduler: BackgroundScheduler | None = None
+_lock_handle = None
+
+
+def _acquire_lock() -> bool:
+    """用文件锁保证多节点/多 worker 只有一个进程启动调度器（Linux fcntl.flock）。"""
+    global _lock_handle
+    if _lock_handle is not None:
+        return True
+    try:
+        import fcntl
+    except ImportError:  # Windows 本地开发单进程，无需文件锁
+        return True
+    path = os.getenv("SCHEDULER_LOCK_FILE", "/tmp/opslab-scheduler.lock")
+    handle = open(path, "w")
+    try:
+        fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        handle.close()
+        log.warning("调度器文件锁被其他进程/节点持有（%s），本进程不启动调度器", path)
+        return False
+    handle.write(f"{socket.gethostname()} pid={os.getpid()}\n")
+    handle.flush()
+    _lock_handle = handle
+    return True
 
 
 def _run_task_job(app, task_id: int) -> None:
@@ -39,13 +65,16 @@ def _run_task_job(app, task_id: int) -> None:
 
 
 def start_scheduler(app):
-    """启动后台调度器并加载当前启用的任务。"""
+    """启动后台调度器并加载当前启用的任务（多节点部署时只有抢到文件锁的节点真正启动）。"""
     global _scheduler
     if _scheduler is not None:
         return _scheduler
+    if not _acquire_lock():
+        return None
     _scheduler = BackgroundScheduler(daemon=True)
     _scheduler.start()
     sync_jobs(app)
+    log.info("APScheduler 已启动: host=%s pid=%s", socket.gethostname(), os.getpid())
     return _scheduler
 
 

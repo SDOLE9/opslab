@@ -1,0 +1,21 @@
+# Managed by Ansible - OpsLab 巡检平台入口（configs/nginx/inspector.conf.j2）
+# 浏览器访问 http://192.168.100.100:8081 → lb01/lb02 Nginx → app01/app02 Gunicorn:5000
+upstream inspector_upstream {
+{% for h in groups['app'] %}
+    server {{ hostvars[h].ansible_host }}:5000 max_fails=2 fail_timeout=10s;
+{% endfor %}
+}
+
+server {
+    listen 8081 default_server;
+    server_name _;
+
+    location / {
+        proxy_pass http://inspector_upstream;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 60s;
+    }
+}

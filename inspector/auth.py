@@ -1,4 +1,6 @@
 """登录 / 登出。"""
+from __future__ import annotations
+
 from urllib.parse import urlparse
 
 from flask import Blueprint, flash, redirect, render_template, request, url_for
