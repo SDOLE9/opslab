@@ -7,7 +7,7 @@ def instance = Jenkins.get()
 
 if (!(instance.getSecurityRealm() instanceof HudsonPrivateSecurityRealm)) {
     def realm = new HudsonPrivateSecurityRealm(false)   // false = 关闭自助注册
-    realm.createAccount("admin", "OpsLab@2026")
+    realm.createAccount("admin", "【改成你自己的密码】")  # 脱敏：原为实验环境密码
     instance.setSecurityRealm(realm)
     println "[init.groovy] 已创建 admin 用户"
 }

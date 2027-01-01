@@ -39,7 +39,7 @@ mon01 (192.168.100.41)
 
 ![Prometheus Targets 全部 UP](images/p3-prometheus-targets.png)
 
-- Grafana：管理员密码已重置为 `OpsLab@2026`；数据源 `Prometheus`（默认，`http://127.0.0.1:9090`）创建成功；导入官方 **Node Exporter Full** 大盘（ID 1860，uid `rYdddlPWk`，28 个面板）；面板数据正常：
+- Grafana：管理员密码已重置为 `【已脱敏】`；数据源 `Prometheus`（默认，`http://127.0.0.1:9090`）创建成功；导入官方 **Node Exporter Full** 大盘（ID 1860，uid `rYdddlPWk`，28 个面板）；面板数据正常：
 
 ![Grafana Node Exporter Full 大盘](images/p3-grafana-overview.png)
 

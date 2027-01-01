@@ -424,7 +424,7 @@ DINGTALK_ENABLED=1
 | `readlink -f /opt/opslab/current` | 看当前生效的发布版本软链（releases/N） |
 | `sudo ln -sfn /opt/opslab/releases/<N> /opt/opslab/current && sudo systemctl restart opslab-inspector` | 手动发布/回滚兜底操作 |
 | `git push ci main` | 推送到 app02 本地 Git 镜像（Jenkins 构建源）；`git push origin main` 推 GitHub |
-| Jenkins Web `http://192.168.100.22:8082`（admin / OpsLab@2026） | 点 Build Now 触发 `opslab-deploy` 作业 |
+| Jenkins Web `http://192.168.100.22:8082`（admin / 【已脱敏】） | 点 Build Now 触发 `opslab-deploy` 作业 |
 | `sudo journalctl -u jenkins -f` | Jenkins 运行日志 |
 | `sudo sshd -T \| grep -E 'permitrootlogin\|maxauthtries'` | SSH 加固生效核查 |
 | `sudo fail2ban-client status sshd` | fail2ban SSH 防爆破状态（Currently banned） |

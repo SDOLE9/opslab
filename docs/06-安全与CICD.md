@@ -70,7 +70,7 @@
 | fail2ban 防爆破 | `/etc/fail2ban/jail.d/sshd.local`：10 分钟内失败 5 次 → 封 10 分钟 | `backend=systemd`（Rocky 9 无 auth.log，读 journal） |
 | MySQL 应用账号最小化 | `opslab@192.168.100.%` 仅 `opslab` 库 ALL | `USAGE ON *.*`（无全局权限），网段白名单 |
 | 敏感文件权限 | `inspector.env` 600、备份文件 600、私钥 600 | 此前各阶段已做，本阶段核对 |
-| 管理界面默认凭据 | Grafana/Jenkins admin 均 `OpsLab@2026`（非出厂弱口令） | Jenkins 由 init.groovy 自动创建，匿名只读已关闭 |
+| 管理界面默认凭据 | Grafana/Jenkins admin 均 `【已脱敏】`（非出厂弱口令） | Jenkins 由 init.groovy 自动创建，匿名只读已关闭 |
 
 **验证**：`sudo sshd -T | grep -E 'permitrootlogin|maxauthtries|logingracetime'`；
 `sudo fail2ban-client status sshd`；7 台 `ops` 连接正常；deploy.yml 复查 `changed=0`（幂等）。
@@ -125,7 +125,7 @@ git clone /srv/git/opslab.git（记录提交号）
 ## 四、常用命令
 
 ```bash
-# Jenkins Web：浏览器打开 http://192.168.100.22:8082（admin / OpsLab@2026）
+# Jenkins Web：浏览器打开 http://192.168.100.22:8082（admin / 【已脱敏】）
 # 手动触发构建（Windows）
 python -c "..." # 或直接在 Web 上点 Build Now
 # ssh 到 app02 看 CLI

@@ -93,7 +93,7 @@ upstream app_upstream {
 
 **代码改动**：新增 `inspector/collector.py`（paramiko SSH 采集 + 7 类巡检项 + 判定 + 写库）、`views/tasks.py`、`views/records.py`、`templates/tasks/*`、`templates/records/*`；`app.py` 注册蓝图；`base.html` 菜单启用；`requirements.txt` 增加 `paramiko>=3.4,<4`。
 
-**数据库切换**：`inspector/.env`（本地，已 gitignore）配置 `DATABASE_URL=mysql+pymysql://opslab:OpsLab%402026@192.168.100.31:3306/opslab?charset=utf8mb4`；启动时 `db.create_all()` 在 db01 建出全部 9 张表并自动复制到 db02 从库；`ensure_admin()` 重建 admin/admin123。
+**数据库切换**：`inspector/.env`（本地，已 gitignore）配置 `DATABASE_URL=mysql+pymysql://opslab:【已脱敏】@192.168.100.31:3306/opslab?charset=utf8mb4`；启动时 `db.create_all()` 在 db01 建出全部 9 张表并自动复制到 db02 从库；`ensure_admin()` 重建 admin/admin123。
 
 **主机录入**：6 台在线节点写入 MySQL（db02 从库同步可见）。
 

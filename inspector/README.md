@@ -27,7 +27,7 @@ python app.py
 
 ```ini
 SECRET_KEY=<随机字符串>
-DATABASE_URL=mysql+pymysql://opslab:OpsLab%402026@192.168.100.31:3306/opslab?charset=utf8mb4
+DATABASE_URL=mysql+pymysql://opslab:【已脱敏】@192.168.100.31:3306/opslab?charset=utf8mb4
 # 钉钉自定义机器人（加签），也可在「系统设置」页面保存（页面配置优先于 .env）
 DINGTALK_WEBHOOK=https://oapi.dingtalk.com/robot/send?access_token=xxx
 DINGTALK_SECRET=SECxxxxxxxx

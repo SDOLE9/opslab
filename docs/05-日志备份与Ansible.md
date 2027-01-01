@@ -156,7 +156,7 @@ sudo systemctl restart loki
 sudo tee /root/.opslab-backup.cnf > /dev/null <<'EOF'
 [client]
 user=root
-password=OpsLab@2026
+password=【已脱敏】
 EOF
 sudo chmod 600 /root/.opslab-backup.cnf
 
